@@ -199,7 +199,7 @@
 
       <section class="notes">
         <p class="hd">図の見方</p>
-        <p>実線は水星の出、破線は水星の入り。細線は日出・日没、細破線は天文薄明の始まり・終わりで、基準線はこの4本だけにしてあります。明るい帯が夜（薄明の帯はやや暗く表示）。◆は水星の現象の日の印です。</p>
+        <p>実線は水星の出、破線は水星の入り。細線は日出・日没、細破線は天文薄明の始まり・終わりで、基準線はこの4本だけにしてあります。暗い帯が夜（薄明の帯はやや明るく表示）。◆は水星の現象の日の印です。</p>
         <p>円盤は10日ごとの水星の形で、見える側の線（夕方なら入りの線、明け方なら出の線）の上に置いてあります。北が上で、明るい側が太陽の方向です。大きさは視直径に比例させた拡大表示で、期間中の円盤の視直径は<span id="diamRange">—</span>です。</p>
         <p>月の出没は入れていません。観測地は東京（北緯35.6812°、東経139.7671°）、時刻は日本標準時です。</p>
         <p>計算は Astronomy Engine（JavaScript）でこのページの中だけで行っています。サーバー処理のない静的ファイルだけの構成なので、GitHub Pages にそのまま置けます。</p>
@@ -543,9 +543,9 @@
         if (show.night) {
           var fSset = interpFn(sunSet), fDusk = interpFn(dusk);
           var fDawn = interpFn(dawn), fSrise = interpFn(sunRise);
-          fillBetween(fDusk, fDawn, 'rgba(255,255,255,0.085)');
-          fillBetween(fSset, fDusk, 'rgba(255,255,255,0.035)');
-          fillBetween(fDawn, fSrise, 'rgba(255,255,255,0.035)');
+          fillBetween(fDusk, fDawn, 'rgba(1,2,8,0.6)');
+          fillBetween(fSset, fDusk, 'rgba(1,2,8,0.3)');
+          fillBetween(fDawn, fSrise, 'rgba(1,2,8,0.3)');
         }
 
         // grid
