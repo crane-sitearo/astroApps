@@ -464,6 +464,7 @@ function drawRingHalf(ctx, cx, cy, R, sinB, bright, back){
   var start, end;
   if (back){ start = nearBottom ? Math.PI : 0; end = nearBottom ? Math.PI*2 : Math.PI; }
   else { start = nearBottom ? 0 : Math.PI; end = nearBottom ? Math.PI : Math.PI*2; }
+  ctx.lineCap = "round";
   for (var bi = 0; bi < BANDS.length; bi++){
     var band = BANDS[bi];
     var steps = Math.max(2, Math.round((band[1]-band[0]) * R / 2.2));
@@ -473,11 +474,21 @@ function drawRingHalf(ctx, cx, cy, R, sinB, bright, back){
       var ry = Math.max(r * absSin, Math.abs(sinB) < 0.004 ? 0.8 : 1.1);
       ctx.strokeStyle = shade(band[2], bright);
       ctx.globalAlpha = band[3];
+      /* Overshoot the mid-plane a few px at both ends of the half arc.
+         Butt-ended half arcs only meet at a point at the ansae, and the
+         rasteriser leaves a hairline gap along the ring's mid-plane —
+         a thin seam splitting the ring into upper and lower parts.
+         Extending each arc past the mid-plane (plus round caps) makes the
+         two halves overlap and closes the seam. The overshoot sits at the
+         ansae, |x-cx| >= 1.18R > R, so it never paints over the globe. */
+      var pad = Math.asin(Math.min(1, 2.5 / ry));
+      if (pad > 0.3) pad = 0.3;
       ctx.beginPath();
-      ctx.ellipse(cx, cy, r, ry, 0, start, end);
+      ctx.ellipse(cx, cy, r, ry, 0, start - pad, end + pad);
       ctx.stroke();
     }
   }
+  ctx.lineCap = "butt";
   ctx.globalAlpha = 1;
 }
 function drawSaturn(be, bs, th){
