@@ -1,0 +1,1003 @@
+<!doctype html>
+<html lang="ja">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="color-scheme" content="light dark" />
+    <link rel="icon" href="data:," />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@500;700;900&display=swap" rel="stylesheet" />
+    <title>金星共軌道ビューア</title>
+    <style>
+      button, [role="button"], select, summary, input:not([type="checkbox"], [type="radio"]) { min-height: 2.25rem; }
+      * { box-sizing: border-box; }
+      :root {
+        --bg: #f4f5f4;
+        --panel: #ffffff;
+        --panel-2: #eceee9;
+        --ink: #1c222b;
+        --ink-2: #4c5563;
+        --line: #d5d9d2;
+        --gold: #a97b0f;
+        --gold-soft: #f3e5c3;
+        --teal: #1f7a64;
+        --slate: #66707e;
+        --verm: #bc3f21;
+        --stage-bg: #0b1017;
+        --stage-panel: #131b26;
+        --stage-line: #2b394c;
+        --stage-ink: #e8ecf1;
+        --stage-ink-2: #9fb0c3;
+        --accent: #2f6fb2;
+      }
+      @media (prefers-color-scheme: dark) {
+        :root {
+          --bg: #10151c;
+          --panel: #171e28;
+          --panel-2: #1e2733;
+          --ink: #e8ecf1;
+          --ink-2: #a7b2c0;
+          --line: #2c3644;
+          --gold: #dfae4a;
+          --gold-soft: #3a2f14;
+          --teal: #4cb69b;
+          --slate: #93a0b1;
+          --verm: #e0704f;
+          --accent: #6ea8dd;
+        }
+      }
+      html { -webkit-text-size-adjust: 100%; }
+      body {
+        margin: 0;
+        background: var(--bg);
+        color: var(--ink);
+        font-family: "Hiragino Kaku Gothic ProN", "Hiragino Sans", "Yu Gothic UI", "Yu Gothic", "Noto Sans JP", sans-serif;
+        line-height: 1.75;
+        font-size: 16px;
+      }
+      .wrap { max-width: 1180px; margin: 0 auto; padding: 0 16px 168px; }
+      section[id] { scroll-margin-top: 12px; }
+      h2, h3 { font-family: "Hiragino Mincho ProN", "Hiragino Mincho Pro", "Yu Mincho", "YuMincho", "Noto Serif JP", serif; font-weight: 600; line-height: 1.4; }
+      h1 { font-family: "Noto Sans JP", "Hiragino Kaku Gothic ProN", "Hiragino Sans", "Yu Gothic UI", "Yu Gothic", sans-serif; font-weight: 700; line-height: 1.4; font-size: clamp(22px, 4vw, 34px); margin: 0; letter-spacing: .02em; }
+      h2 { font-size: clamp(20px, 3.4vw, 26px); margin: 0 0 12px; padding-bottom: 8px; border-bottom: 2px solid var(--ink); }
+      h3 { font-size: 17px; margin: 0 0 6px; }
+      p { margin: 0 0 12px; }
+      a { color: var(--accent); }
+      .intro { padding: 14px 0 10px; }
+      .intro-more { margin-top: 22px; }
+      .lead { font-size: clamp(15px, 2.4vw, 17px); color: var(--ink-2); max-width: 46em; }
+      .lead strong { color: var(--ink); }
+      .stats { display: flex; flex-wrap: wrap; gap: 8px; margin: 16px 0 4px; }
+      .stat { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 8px 14px; min-width: 108px; }
+      .stat .num { font-family: "Hiragino Mincho ProN", "Yu Mincho", serif; font-size: 24px; line-height: 1.2; display: block; }
+      .stat .lab { font-size: 12px; color: var(--ink-2); display: block; }
+      .stat.hot { border-color: var(--verm); }
+      .stat.hot .num { color: var(--verm); }
+
+      /* ---------- stage ---------- */
+      .stage {
+        position: relative;
+        background: var(--stage-bg);
+        border-radius: 14px;
+        overflow: hidden;
+        border: 1px solid var(--stage-line);
+      }
+      /* メイン図は起動直後の画面に全体が収まるよう、高さをビューポート基準で決める */
+      .stage canvas.main { display: block; width: 100%; height: calc(100vh - 215px); height: calc(100dvh - 215px); min-height: 340px; max-height: 720px; }
+      .stage-tag {
+        position: absolute; top: 10px; left: 12px;
+        color: var(--stage-ink); font-size: 13px; letter-spacing: .04em;
+        background: rgba(11,16,23,.72); padding: 4px 10px; border-radius: 6px;
+        pointer-events: none;
+      }
+      .stage-tag small { display: block; color: var(--stage-ink-2); font-size: 11px; letter-spacing: 0; }
+      .inset {
+        position: absolute; right: 10px; bottom: 10px;
+        width: min(37%, 320px);
+        background: var(--stage-panel);
+        border: 1px solid var(--stage-line);
+        border-radius: 10px;
+        overflow: hidden;
+        box-shadow: 0 6px 24px rgba(0,0,0,.45);
+      }
+      .inset-head {
+        color: var(--stage-ink); font-size: 12px; padding: 6px 10px 2px;
+        display: flex; justify-content: space-between; gap: 8px; align-items: baseline;
+      }
+      .inset-head .obj { color: #e9b949; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+      .inset canvas { display: block; width: 100%; height: auto; aspect-ratio: 1 / 1; }
+      .inset-note { color: var(--stage-ink-2); font-size: 10.5px; padding: 0 10px 7px; line-height: 1.5; }
+      @media (max-width: 640px) {
+        /* スマホでは小図を重ねず、メイン図の下に独立したパネルとして置く */
+        .stage { display: flex; flex-direction: column; }
+        .stage-tag { position: static; order: 0; background: transparent; padding: 10px 12px 2px; font-size: 13px; }
+        .stage-tag small { display: block; }
+        .stage canvas.main { order: 1; height: 40vh; height: 40dvh; min-height: 230px; max-height: none; }
+        .inset {
+          position: static; order: 2; width: 100%;
+          border: none; border-top: 1px solid var(--stage-line);
+          border-radius: 0; box-shadow: none;
+        }
+        .inset canvas { aspect-ratio: auto; height: 17vh; height: 17dvh; min-height: 110px; }
+        .inset-head { font-size: 12.5px; padding: 8px 12px 2px; }
+        .inset-note { display: none; }
+      }
+      /* ---------- 共通UI：画面下に常時固定される2行ドック ----------
+         天文アプリ共通の土台。1行目＝再生・速度・読み出し（操作行）、
+         2行目＝天体選択（全幅ボタン）。
+         スクロールしても常に表示され、ページ側は下部にドック分の余白を確保する。 */
+      .controls {
+        position: fixed; left: 0; right: 0; bottom: 0; z-index: 100;
+        display: flex; flex-direction: column; gap: 6px;
+        margin: 0; padding: 8px 12px calc(8px + env(safe-area-inset-bottom, 0px));
+        background: var(--panel);
+        border-top: 1px solid var(--line);
+        box-shadow: 0 -8px 28px rgba(10, 16, 24, .18);
+      }
+      .dock-row {
+        max-width: 1180px; width: 100%; margin: 0 auto;
+        display: flex; flex-wrap: nowrap; align-items: center; gap: 8px;
+        min-width: 0;
+      }
+      .dock-row-2 { border-top: 1px solid var(--line); padding-top: 6px; }
+      .readout { display: inline-flex; align-items: baseline; gap: 6px; white-space: nowrap; margin-left: auto; }
+      button.btn {
+        font: inherit; font-size: 14px; cursor: pointer;
+        background: var(--panel); color: var(--ink);
+        border: 1px solid var(--line); border-radius: 8px; padding: 6px 14px;
+      }
+      button.btn:hover { border-color: var(--ink-2); }
+      button.btn[aria-pressed="true"] { background: var(--ink); color: var(--bg); border-color: var(--ink); }
+      button.btn.primary { background: var(--gold); border-color: var(--gold); color: #fff; width: 46px; height: 46px; min-height: 46px; padding: 0; font-size: 17px; line-height: 1; display: inline-flex; align-items: center; justify-content: center; }
+      @media (prefers-color-scheme: dark) { button.btn.primary { color: #181203; } }
+      .speedbox { display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--ink-2); white-space: nowrap; flex: 1 1 auto; min-width: 0; }
+      .speedbox input[type="range"] { width: 130px; min-width: 56px; flex: 0 1 180px; min-height: 2.25rem; }
+      .dock-row-2 .picker { flex: 1 1 auto; min-width: 0; }
+      .dock-row-2 .picker > .btn { width: 100%; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+      .readout { font-size: 13px; color: var(--ink-2); font-variant-numeric: tabular-nums; }
+      .readout b { color: var(--ink); font-weight: 700; }
+      .caption { font-size: 13px; color: var(--ink-2); margin-top: 6px; max-width: 62em; }
+
+      /* ---------- body picker popup ----------
+         天体選択はドックの上に開く全幅シート。画面幅いっぱいに広がるので
+         型名が切れず、シート内スクロールで全天体を選べる。
+         下端はドックの高さに合わせてJSで位置決めする。 */
+      .picker { position: relative; }
+      .picker-pop {
+        position: fixed; left: 0; right: 0; bottom: 0; z-index: 101;
+        display: flex; flex-direction: column;
+        max-height: min(60vh, 520px); max-height: min(60dvh, 520px);
+        background: var(--panel); border-top: 1px solid var(--line);
+        border-radius: 14px 14px 0 0;
+        box-shadow: 0 -10px 32px rgba(0,0,0,.22);
+        padding: 6px 12px 10px;
+      }
+      .picker-pop > * { width: 100%; max-width: 1180px; margin-left: auto; margin-right: auto; }
+      .picker-pop[hidden] { display: none; }
+      #pickerItems { overflow-y: auto; min-height: 0; }
+      .picker-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 12px; color: var(--ink-2); padding: 6px 10px 4px; }
+      .picker-close {
+        font: inherit; font-size: 13px; line-height: 1; cursor: pointer;
+        background: var(--panel-2); color: var(--ink-2);
+        border: 1px solid var(--line); border-radius: 7px; padding: 4px 10px; min-height: 2rem;
+      }
+      .picker-close:hover { color: var(--ink); border-color: var(--ink-2); }
+      .picker-item {
+        display: flex; align-items: center; gap: 9px; width: 100%; flex-wrap: wrap;
+        font: inherit; font-size: 14px; text-align: left; cursor: pointer;
+        background: transparent; border: none; border-radius: 7px; padding: 7px 10px; color: var(--ink);
+      }
+      .picker-item:hover { background: var(--panel-2); }
+      .picker-item[aria-current="true"] { background: var(--gold-soft); }
+      .picker-item .dot { flex: 0 0 auto; width: 9px; height: 9px; border-radius: 50%; }
+      .picker-item .pn { font-weight: 700; white-space: nowrap; }
+      /* 型名は省略せず全文見せる（収まらなければ折り返す） */
+      .picker-item .pt { font-size: 12px; color: var(--ink-2); white-space: normal; overflow: visible; text-overflow: clip; }
+
+      /* ---------- browser (list) ---------- */
+      .browser { margin-top: 34px; }
+      .filters { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 12px; }
+      .filters button {
+        font: inherit; font-size: 13.5px; cursor: pointer; border-radius: 999px;
+        border: 1px solid var(--line); background: var(--panel); color: var(--ink); padding: 5px 14px;
+      }
+      .filters button[aria-pressed="true"] { background: var(--ink); color: var(--bg); border-color: var(--ink); }
+      .objlist { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(158px, 1fr)); gap: 8px; }
+      .objlist li { margin: 0; }
+      .objcard {
+        width: 100%; text-align: left; font: inherit; cursor: pointer;
+        background: var(--panel); border: 1px solid var(--line); border-radius: 10px;
+        padding: 10px 12px; display: block; height: 100%;
+      }
+      .objcard:hover { border-color: var(--ink-2); }
+      .objcard[aria-current="true"] { border-color: var(--gold); box-shadow: inset 0 0 0 1px var(--gold); background: var(--gold-soft); }
+      .objcard .nm { font-weight: 700; font-size: 15px; display: block; line-height: 1.35; }
+      .objcard .tp { font-size: 12px; color: var(--ink-2); display: block; margin-top: 2px; }
+      .objcard .el { font-size: 12px; color: var(--ink-2); display: block; margin-top: 4px; font-variant-numeric: tabular-nums; }
+      .badge { display: inline-block; font-size: 11px; line-height: 1; padding: 3px 7px; border-radius: 999px; vertical-align: 2px; margin-left: 6px; font-weight: 700; }
+      .badge.k1 { background: var(--gold); color: #fff; }
+      .badge.k2 { background: var(--teal); color: #fff; }
+      .badge.k3 { background: var(--panel-2); color: var(--ink-2); border: 1px solid var(--line); }
+      .badge.k4 { background: var(--verm); color: #fff; }
+      .badge.warn { background: transparent; color: var(--verm); border: 1px solid var(--verm); margin-left: 0; margin-right: 6px; }
+      .badge.info { background: transparent; color: var(--accent); border: 1px solid var(--accent); margin-left: 0; margin-right: 6px; }
+
+      /* 詳細は天体選択ポップアップ（操作エリア）の直下に置く */
+      .detail { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 18px; margin-top: 14px; max-width: 760px; }
+      .detail h3 { font-size: 21px; margin-bottom: 2px; }
+      .detail .sub { color: var(--ink-2); font-size: 13px; margin-bottom: 10px; }
+      .detail .badges { margin: 8px 0 4px; }
+      .detail table { width: 100%; border-collapse: collapse; font-size: 14px; margin: 10px 0; }
+      .detail th, .detail td { padding: 5px 4px; border-bottom: 1px solid var(--line); text-align: left; vertical-align: top; }
+      .detail th { color: var(--ink-2); font-weight: 400; width: 44%; }
+      .detail td { font-variant-numeric: tabular-nums; }
+      .detail .note { font-size: 14px; }
+
+      /* ---------- sections ---------- */
+      section.block { margin-top: 44px; }
+      .chartbox { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 14px 10px 6px; }
+      .chartbox svg { display: block; width: 100%; height: auto; }
+      .types { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 14px; }
+      .type-card { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px 6px; }
+      .type-card canvas { display: block; width: 100%; height: auto; aspect-ratio: 1/1; background: var(--stage-bg); border-radius: 8px; }
+      .type-card p { font-size: 13.5px; color: var(--ink-2); }
+      .type-card h3 .en { color: var(--ink-2); font-size: 12px; font-family: inherit; }
+      .counting { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 14px; }
+      .count-card { border-top: 4px solid var(--line); padding-top: 10px; }
+      .count-card.c1 { border-color: var(--gold); } .count-card.c2 { border-color: var(--teal); } .count-card.c3 { border-color: var(--slate); } .count-card.c4 { border-color: var(--verm); }
+      .count-card .big { font-family: "Hiragino Mincho ProN", "Yu Mincho", serif; font-size: 30px; }
+      .count-card p { font-size: 13.5px; color: var(--ink-2); }
+      .lo4box { background: var(--panel); border: 1px solid var(--line); border-left: 6px solid var(--verm); border-radius: 12px; padding: 18px; }
+      .cols { display: grid; grid-template-columns: 1fr; gap: 6px 28px; }
+      @media (min-width: 760px) { .cols { grid-template-columns: 1fr 1fr; } }
+      /* ---------- mobile layout ---------- */
+      @media (max-width: 640px) {
+        .wrap { padding: 0 12px 48px; }
+        .intro { padding: 10px 0 8px; }
+        .lead { font-size: 15px; line-height: 1.8; }
+        /* 統計は2列グリッドにして縦積みを避ける */
+        .stats { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+        .stat { min-width: 0; padding: 8px 12px; }
+        .stat .num { font-size: 21px; }
+        .stat .lab { font-size: 11.5px; line-height: 1.5; }
+        /* 下部ドックはスマホでも2行のまま：ラベルを詰めて各行に収める */
+        .wrap { padding-bottom: 158px; }
+        .controls { gap: 5px; padding: 7px 10px calc(7px + env(safe-area-inset-bottom, 0px)); }
+        .dock-row { gap: 6px; }
+        button.btn.primary { flex: 0 0 auto; }
+        .speedbox { font-size: 12.5px; gap: 6px; }
+        .speedbox .speed-lab { display: none; }
+        .speedbox input[type="range"] { flex: 1 1 auto; width: auto; }
+        .readout { font-size: 12.5px; gap: 4px; }
+        .readout .ro-long, .readout .ro-sep { display: none; }
+        /* 2行目：天体選択ボタンが全幅 */
+        .dock-row-2 .picker > .btn { width: 100%; font-size: 13.5px; padding: 6px 8px; }
+        /* 選択シートはスマホでも全幅、高さは画面の6割まで */
+        .picker-pop { max-height: min(62vh, 520px); max-height: min(62dvh, 520px); }
+        .caption { font-size: 12.5px; }
+        /* 天体カードは2列固定、詳細パネルは余白を詰める */
+        .objlist { grid-template-columns: 1fr 1fr; gap: 6px; }
+        .objcard { padding: 9px 10px; }
+        .objcard .nm { font-size: 14px; }
+        .detail { padding: 14px; }
+        .browser { margin-top: 26px; }
+        .detail table { font-size: 13.5px; }
+        .detail th { width: 42%; }
+        .chartbox { padding: 10px 4px 2px; }
+        .lo4box { padding: 14px; }
+        section.block { margin-top: 36px; }
+      }
+      footer { margin-top: 52px; border-top: 1px solid var(--line); padding-top: 16px; font-size: 13px; color: var(--ink-2); }
+      footer ul { margin: 6px 0 12px; padding-left: 1.2em; }
+      footer li { margin-bottom: 4px; }
+      .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+    </style>
+  </head>
+  <body>
+    <div class="wrap">
+      <header class="intro">
+        <h1>金星共軌道ビューア</h1>
+      </header>
+
+      <section aria-label="軌道ビューア">
+        <div class="stage" id="stage">
+          <canvas class="main" id="mainCanvas" role="img" aria-label="太陽を中心に、水星・金星・地球の軌道と、金星共軌道天体21個の位置を示す慣性系の図"></canvas>
+          <div class="stage-tag">太陽中心・慣性系<small>黄道面を真上から。公転は反時計回り</small></div>
+          <div class="inset">
+            <div class="inset-head"><span>金星中心・回転系</span><span class="obj" id="insetObj">—</span></div>
+            <canvas id="rotCanvas" role="img" aria-label="金星を中心に固定し、金星と一緒に回転する座標系で選択中の天体の動きを示す図。左向きの矢印が太陽の方向を示す"></canvas>
+            <div class="inset-note">金星を中央に固定した視点。左向きの矢印は太陽の方向を示すもので、この回転系では太陽は常にその方向に固定される（矢印は方向のみで、太陽の位置や距離を表すものではない）。選択中の天体が1秤動周期に描く軌跡（薄い線）と現在の位置を示す。</div>
+          </div>
+        </div>
+        <div class="controls" role="region" aria-label="よく使う機能">
+          <div class="dock-row dock-row-1">
+            <button class="btn primary" id="playBtn" type="button" aria-pressed="true" aria-label="一時停止">❚❚</button>
+            <label class="speedbox"><span class="speed-lab">時間の速さ</span>
+              <input type="range" id="speed" min="0" max="100" value="22" aria-label="シミュレーション速度" />
+              <span id="speedVal">—</span>
+            </label>
+            <span class="readout"><span>経過 <b id="clockYears">0</b> 年</span><span class="ro-sep">／</span><span><span class="ro-long">選択中の共鳴角 </span>φ <b id="phiVal">—</b></span></span>
+          </div>
+          <div class="dock-row dock-row-2">
+            <div class="picker">
+              <button class="btn" id="pickerBtn" type="button" aria-haspopup="true" aria-expanded="false" aria-controls="pickerPop">天体：<span id="pickerCurrent">2026 LO4</span> <span aria-hidden="true">▾</span></button>
+            </div>
+          </div>
+        </div>
+        <div class="picker-sheet">
+          <div class="picker-pop" id="pickerPop" role="menu" aria-label="天体を選択" hidden>
+            <div class="picker-head"><span>天体を選択（21個）</span><button class="picker-close" id="pickerClose" type="button">閉じる</button></div>
+            <div id="pickerItems"></div>
+          </div>
+        </div>
+        <aside class="detail" id="detail" aria-live="polite"></aside>
+        <p class="caption">メイン図は太陽中心の慣性系で、各天体の軌道要素（軌道長半径・離心率・軌道傾斜角・昇交点黄経・近日点引数）はNASA/JPL Small-Body Databaseの実データ。右下の小図は金星中心の回転系で、金星との相対運動（秤動）の型が目で分かるようにしたもの。秤動の振幅と周期は各天体の分類（Carruba et al. 2024）に基づく模式化で、実際の年数スケールとは異なる。時間は大幅に圧縮している。</p>
+      </section>
+
+      <section class="intro-more" aria-label="概要">
+        <p class="lead">金星には衛星がない。けれど金星と<strong>同じ周期（約224.7日）で太陽を回る小惑星</strong>がいて、1:1の平均運動共鳴に一時的に捕まって金星の伴走者になっている。それが共軌道天体。このページでは、知られている21個すべてを実際の軌道要素で一覧し、太陽中心の慣性系と金星中心の回転系の2つの視点で眺められる。</p>
+        <div class="stats" aria-label="概要">
+          <div class="stat"><span class="num">21</span><span class="lab">収録天体（候補込み）</span></div>
+          <div class="stat"><span class="num">5</span><span class="lab">2017年以前からの確実な共軌道</span></div>
+          <div class="stat"><span class="num">0.19</span><span class="lab">最小の離心率（2026 LO4）</span></div>
+          <div class="stat hot"><span class="num">約600 m</span><span class="lab">最大級の推定直径（2026 LO4）</span></div>
+        </div>
+      </section>
+
+      <section class="browser" id="list" aria-label="天体一覧">
+        <div>
+          <h2>天体一覧（21個）</h2>
+          <div class="filters" role="group" aria-label="確度で絞り込み">
+            <button type="button" data-filter="all" aria-pressed="true">すべて</button>
+            <button type="button" data-filter="k1" aria-pressed="false">確実な5個</button>
+            <button type="button" data-filter="k2" aria-pressed="false">型が特定された7個</button>
+            <button type="button" data-filter="k3" aria-pressed="false">候補8個</button>
+            <button type="button" data-filter="k4" aria-pressed="false">2026 LO4</button>
+          </div>
+          <ul class="objlist" id="objList"></ul>
+        </div>
+      </section>
+
+      <section class="block" id="scatter-sec" aria-label="離心率と軌道傾斜角の分布">
+        <h2>離心率と軌道傾斜角</h2>
+        <p>21個を離心率 e（横軸）と軌道傾斜角 i（縦軸）で並べると、既知の伴走天体の偏りが見える。e が大きいものばかり見つかってきたのは、細長い軌道ほど地球に近づいて発見されやすいから。e = 0.36 の破線は、金星ほどの軌道長半径（a ≈ 0.723 au）で遠日点が地球軌道に達する目安で、これより右の天体は地球軌道を横切る。左下の空席に初めて入り込んだのが 2026 LO4 で、未発見の低離心率の群れが太陽のまぶしさの中に隠れている可能性を示している。</p>
+        <div class="chartbox"><svg id="scatter" viewBox="0 0 720 430" role="img" aria-label="金星共軌道天体21個の離心率と軌道傾斜角の散布図"></svg></div>
+        <p class="caption">色は確度の区分（金＝確実な5個、緑＝型が特定された7個、灰＝候補8個、赤＝2026 LO4）。点の位置はJPL Small-Body Databaseの軌道要素による。</p>
+      </section>
+
+      <section class="block" id="types-sec" aria-label="共軌道の型">
+        <h2>共軌道の4つの型</h2>
+        <p>共軌道天体と金星の位置関係は、金星から測った相対黄経（共鳴角 φ = λ − λ<sub>金星</sub>）がどこを中心に揺れるかで分類される。下の図はいずれも金星中心の回転系で、中央の金色の点が金星、左が太陽の方向。</p>
+        <div class="types">
+          <div class="type-card">
+            <h3>準衛星型 <span class="en">RS / Quasi-satellite</span></h3>
+            <canvas class="arche" data-arch="rs" width="300" height="300" role="img" aria-label="準衛星型の軌跡の模式図"></canvas>
+            <p>φ が 0° のまわりを揺れる。金星の近くを、回転系では逆行するループを描いて周回するように見える。ただし金星のヒル圏（半径約0.0067 au）のずっと外側で、重力に束縛された衛星ではない。</p>
+          </div>
+          <div class="type-card">
+            <h3>おたまじゃくし型 <span class="en">Tadpole（L4 / L5）</span></h3>
+            <canvas class="arche" data-arch="tad" width="300" height="300" role="img" aria-label="おたまじゃくし型の軌跡の模式図"></canvas>
+            <p>φ が ±60°（ラグランジュ点L4・L5）のまわりを揺れる。太陽中心の回転系で描くとオタマジャクシのような形になる。木星のトロヤ群と同じ配置。</p>
+          </div>
+          <div class="type-card">
+            <h3>馬蹄形型 <span class="en">Horseshoe</span></h3>
+            <canvas class="arche" data-arch="horse" width="300" height="300" role="img" aria-label="馬蹄形型の軌跡の模式図"></canvas>
+            <p>φ が 180° を中心に大きく揺れ、金星の軌道をほぼ一周取り囲むが、金星のすぐ近く（0°）だけは避けて反転する。現在の金星共軌道に純粋な馬蹄形型の例はまだない。</p>
+          </div>
+          <div class="type-card">
+            <h3>複合型 <span class="en">H-RS / T-RS compound</span></h3>
+            <canvas class="arche" data-arch="comp" width="300" height="300" role="img" aria-label="複合型の軌跡の模式図"></canvas>
+            <p>離心率や傾斜角が大きいと、馬蹄形と準衛星（H-RS）、おたまじゃくしと準衛星（T-RS）が合体した複合型になる。金星の既知の伴走天体の多くはこの複合型で、数万〜数十万年かけて型のあいだを移り変わっていく。</p>
+          </div>
+        </div>
+      </section>
+
+      <section class="block" id="lo4-sec" aria-label="2026 LO4について">
+        <h2>2026 LO4 — 丸い軌道の新顔</h2>
+        <div class="lo4box">
+          <div class="cols">
+            <div>
+              <p>2026年6月7日、チリのブランコ4m望遠鏡のDECamによる薄明サーベイで発見された（Sheppard et al.、ApJ Letters 受理済み、arXiv:2612.00135）。軌道長半径0.722 au・周期224日と金星にほぼ一致しながら、<strong>離心率は0.19</strong>。これまでの伴走天体はすべて0.36以上、水星軌道も地球軌道も横切る細長い軌道だったが、LO4はどちらの軌道も横切らない初めての例で、軌道全体が地球軌道の内側にあるアティラ型小惑星でもある。</p>
+              <p>馬蹄形と準衛星の中間のような軌道で、共鳴角の秤動周期は約350年。今の共軌道配置の力学的寿命は25万年以上、クローン軌道の70%以上が100万年を超えて安定と見積もられていて、数万〜数十万年で抜けていく他の伴走天体より長居の見込み。</p>
+            </div>
+            <div>
+              <p>絶対等級19.0等から、アルベドを仮定した推定直径は<strong>約600 m</strong>。既知の金星伴走天体では最大級の可能性がある。軌道傾斜角は25.1°と大きく立っている。</p>
+              <p>見つかったこと自体が重要で、低離心率の伴走天体は太陽の近くから離れず地上からはほぼ見えない。LO4は「いない」のではなく「見えていなかった」群れの最初の1個かもしれない。ただし軌道はまだ112日間・30回の観測に基づくもので（軌道条件コード4）、今後の追観測で数値は変わり得る。</p>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section class="block" aria-label="個数の数え方">
+        <h2>「20個」の内訳</h2>
+        <p>「金星の伴走天体は約20個」という数は、確度の違う3つの層の合計に2026 LO4を加えたもの。層を分けて数えると、印象はかなり変わる。</p>
+        <div class="counting">
+          <div class="count-card c1"><span class="big">5個</span><h3>確実な共軌道</h3><p>2017年以前から知られていたもの。2001 CK32、Zoozve（2002 VE68）、2012 XE133、2013 ND15、2015 WZ12。</p></div>
+          <div class="count-card c2"><span class="big">+7個</span><h3>型まで特定（2024年）</h3><p>Carruba et al. 2024が±1000年の数値積分で共軌道の型（準衛星・おたまじゃくし・複合型）まで特定したもの。ただし大半は観測弧が短く軌道精度は低い。</p></div>
+          <div class="count-card c3"><span class="big">+8個</span><h3>一時的な候補</h3><p>シミュレーション期間の一部だけ共軌道状態にあったもの。将来入るもの、過去にいたものを含む。</p></div>
+          <div class="count-card c4"><span class="big">+1個</span><h3>2026 LO4（2026年）</h3><p>低離心率では初めての共軌道。合計21個になる。</p></div>
+        </div>
+        <p style="margin-top:14px">一番厳しく「軌道が十分固まっていて共軌道とほぼ断定できるもの」だけを数えると、従来の5個に2020 CL1・2020 SB・2026 LO4を加えた<strong>8個</strong>になる。残りは追観測で軌道が固まるのを待っている段階で、共軌道から外れるものも出てくるはず。</p>
+      </section>
+
+      <section class="block" aria-label="発見の難しさと地球への影響">
+        <h2>なぜ見つからないか、地球には危なくないか</h2>
+        <div class="cols">
+          <div>
+            <h3>太陽のまぶしさの中</h3>
+            <p>金星の伴走天体は常に太陽の近くに見える。とくに低離心率のものは地球軌道の内側から出てこないため、観測できるのは薄明の短い時間だけで、通常の小惑星サーベイの網にかかりにくい。2026 LO4が薄明専用のサーベイで見つかったのはそのため。金星近傍には未発見の低離心率の群れが残っていると考えられている（Carruba et al. 2025）。</p>
+          </div>
+          <div>
+            <h3>将来PHAになり得るものも</h3>
+            <p>共軌道の保護が効くのは金星に対してだけで、地球との接近は防げない。Carruba et al. 2025は、今後約12,000年のうちに潜在的に危険な小惑星（PHA）級になり得る共軌道天体を6個挙げ、そのうち2020 SB・Zoozve・2020 CL1は地球軌道との最小距離が0.0005 au未満にまで縮むとしている。現在の値では、地球MOID（軌道同士の最小距離）が最も小さいのは2022 UA13の約0.000058 au。もっとも、これは軌道同士の距離で、衝突を意味しない。</p>
+          </div>
+        </div>
+      </section>
+
+      <footer>
+        <p><strong>情報源</strong></p>
+        <ul>
+          <li>Carruba, V. et al. 2024, “New Transient Co-orbital Asteroids of Venus”, Research Notes of the AAS, 8, 213 — <a href="https://beta.iopscience.iop.org:443/article/10.3847/2515-5172/ad7261/ampdf" target="_blank" rel="noopener">論文PDF（IOP）</a>（20個の分類の出典）</li>
+          <li>Carruba, V. et al. 2025, “The invisible threat: Assessing the collisional hazard posed by the undiscovered Venus co-orbital asteroids”, Astronomy &amp; Astrophysics, 699, A86 — <a href="https://arxiv.org/html/2505.15968v1" target="_blank" rel="noopener">arXiv版</a></li>
+          <li>Sheppard, S. S. et al. 2026, “Discovery of an Atira Class Venus Co-orbital Asteroid: 2026 LO4”, ApJ Letters（受理済み） — <a href="https://arxiv.org/abs/2612.00135v1" target="_blank" rel="noopener">arXiv:2612.00135</a></li>
+          <li>Pokorný, P. &amp; Kuchner, M. 2021, “Threat from Within: Excitation of Venus’s Co-orbital Asteroids to Earth-crossing Orbits”, The Planetary Science Journal — <a href="https://iopscience.iop.org/article/10.3847/PSJ/ac1e9b" target="_blank" rel="noopener">IOP</a>（従来の5個の軌道要素表）</li>
+          <li>軌道要素・軌道条件コード・地球MOID： NASA/JPL Small-Body Database（2026年12月6日取得）。推定直径は絶対等級Hからアルベド0.12を仮定して換算した概算（2026 LO4は論文の約600 m）。</li>
+        </ul>
+        <p>このページのシミュレーションは模式図です。軌道要素は実データですが、秤動の振幅・周期と初期位相は各天体の分類に基づいて見やすく調整したもので、正確な力学計算（N体積分）の結果ではありません。</p>
+      </footer>
+    </div>
+
+    <script>
+    "use strict";
+    /* ============ data (orbital elements: NASA/JPL Small-Body Database, 2026-12-06) ============ */
+    /* tier: k1=確実な5個 / k2=型が特定された7個 / k3=候補8個 / k4=2026 LO4
+       lib: 秤動モデル {c: 中心(度), A: 振幅(度), T: 周期(年)} — 分類に基づく模式化 */
+    var OBJECTS = [
+      { name:"2001 CK32", sub:"(322756)", tier:"k1", type:"複合型 H-RS（L4側に開く）", a:0.724, e:0.383, i:8.15, om:109, w:234, H:18.9, cc:0, arc:7723, moid:0.0774, pha:false, lib:{c:180,A:168,T:640},
+        note:"番号付き小惑星（322756）。馬蹄形と準衛星が合体したH-RS複合型の代表例として、Carruba et al. 2024の図でも取り上げられている。遠日点1.002 auで地球軌道を横切る。" },
+      { name:"Zoozve", sub:"2002 VE68 ／ (524522)", tier:"k1", type:"複合型 T-RS（L5側に開く）", a:0.724, e:0.410, i:9.04, om:231, w:355, H:20.4, cc:0, arc:8786, moid:0.0255, pha:true, lib:{c:-50,A:80,T:520},
+        note:"2004年に金星の準衛星として報告され、長らく「金星の月」のように紹介されてきた天体。現在の分類はおたまじゃくしと準衛星の複合型（T-RS）。愛称「Zoozve（ズーズベ）」は、子供向けポスターの「2002 VE」という文字を画家が読み間違えたのが由来で、2024年に正式名称になった。JPLのPHA（潜在的に危険な小惑星）リストに入っている。" },
+      { name:"2012 XE133", sub:"", tier:"k1", type:"おたまじゃくし型 T-L5（一時的）", a:0.723, e:0.433, i:6.73, om:281, w:337, H:23.4, cc:0, arc:2946, moid:0.00251, pha:false, lib:{c:-60,A:30,T:210},
+        note:"L5（金星の後方60°）のおたまじゃくし軌道に一時的に捕まっている。観測弧が約8年あり軌道条件コードは0と、候補が多い中では精度の高い部類。地球MOIDは0.0025 auと小さい。" },
+      { name:"2013 ND15", sub:"", tier:"k1", type:"おたまじゃくし型 T-L4（一時的）", a:0.724, e:0.612, i:4.80, om:95.8, w:19.8, H:24.2, cc:7, arc:26, moid:0.00762, pha:false, lib:{c:60,A:34,T:190},
+        note:"2014年に「金星初のトロヤ群天体」として報告された、L4まわりの一時的なおたまじゃくし軌道。ただし観測弧は26日間だけで、軌道の精度は高くない。離心率0.61と細長く、近日点は水星軌道の内側まで入る。" },
+      { name:"2015 WZ12", sub:"", tier:"k1", type:"おたまじゃくし型 T-L4（過去）", a:0.721, e:0.413, i:3.64, om:251, w:347, H:26.4, cc:6, arc:6, moid:0.00456, pha:false, lib:{c:60,A:30,T:230},
+        note:"過去にL4おたまじゃくし軌道にあったとされる天体。絶対等級26.4等は収録天体で最も暗く、推定直径は約20 mと最小クラス。観測弧は6日間しかない。" },
+      { name:"2014 JU15", sub:"", tier:"k3", type:"複合型 H-RS（将来入る候補）", a:0.726, e:0.466, i:9.10, om:38.6, w:20.3, H:24.6, cc:7, arc:35, moid:0.00152, pha:false, lib:{c:180,A:164,T:680},
+        note:"Carruba et al. 2024の積分では、約200〜1000年後にH-RS複合型の共軌道に入るとされた候補。地球MOIDは0.0015 au。" },
+      { name:"2019 HH3", sub:"", tier:"k3", type:"複合型 H-RS（将来入る候補）", a:0.721, e:0.513, i:13.6, om:32, w:15.9, H:25.8, cc:7, arc:2, moid:0.0267, pha:false, lib:{c:180,A:164,T:700},
+        note:"約400〜700年後にH-RS複合型に入るとされた候補。観測弧はわずか2日間で、軌道はまだ粗い。" },
+      { name:"2020 BT2", sub:"", tier:"k2", type:"おたまじゃくし型 T-L4", a:0.724, e:0.420, i:4.09, om:168, w:133, H:26.0, cc:8, arc:16, moid:0.0312, pha:false, lib:{c:60,A:26,T:240},
+        note:"シミュレーションの全期間（±1000年）を通じてL4おたまじゃくし軌道に留まった、初めての金星共軌道天体（Carruba et al. 2024）。軌道条件コードは8と精度は低く、追観測が待たれる。" },
+      { name:"2020 CL1", sub:"", tier:"k3", type:"準衛星型 RS（一時的）", a:0.724, e:0.392, i:45.5, om:326, w:9.72, H:19.5, cc:0, arc:6946, moid:0.0115, pha:true, lib:{c:0,A:26,T:180},
+        note:"軌道傾斜角45.5°は収録天体で突出して大きく、軌道面が大きく立っている。約19年分の観測で軌道はよく決まっており（条件コード0）、Carruba et al. 2024が「ほぼ確実な共軌道」と名指しした2個のうちの1つ。準衛星状態はおよそ−250〜+300年の間とされる。PHA指定あり。" },
+      { name:"2020 QU5", sub:"", tier:"k3", type:"おたまじゃくし型 T-L5（候補）", a:0.723, e:0.580, i:0.78, om:68.8, w:101, H:23.7, cc:2, arc:1871, moid:0.0107, pha:false, lib:{c:-60,A:28,T:220},
+        note:"軌道傾斜角0.78°と、ほぼ黄道面ぴったりに沿う軌道。−100〜+750年の間L5おたまじゃくし軌道にあったとされる候補で、観測弧は約5年と比較的長い。" },
+      { name:"2020 SB", sub:"", tier:"k2", type:"複合型 H-RS（L4型→L5型へ遷移）", a:0.726, e:0.362, i:5.75, om:293, w:250, H:20.1, cc:1, arc:1130, moid:0.0895, pha:false, lib:{c:180,A:160,T:700},
+        note:"軌道条件コード1と精度が高く、Carruba et al. 2024が「ほぼ確実な共軌道」と名指ししたもう1つ。離心率0.362は2026 LO4以前では唯一の0.38未満で、2025年の危険度研究でも個別に論じられている。H-RS複合型のうち、L4側の複合からL5側の複合へ移るタイプ。" },
+      { name:"2020 SV5", sub:"", tier:"k2", type:"複合型 T-RS（L4側）", a:0.722, e:0.532, i:14.5, om:5.7, w:157, H:25.6, cc:7, arc:1, moid:0.00532, pha:false, lib:{c:45,A:70,T:460},
+        note:"−600〜+1000年の間、L4おたまじゃくし／T-RS複合型の共軌道にあったとされる。観測弧はわずか1日で、軌道の確定には程遠い。" },
+      { name:"2021 XA1", sub:"", tier:"k3", type:"準衛星型 RS（候補）", a:0.723, e:0.410, i:6.31, om:65.3, w:192, H:24.6, cc:8, arc:6, moid:0.00908, pha:false, lib:{c:0,A:24,T:160},
+        note:"−1000〜+850年という長い期間、準衛星型の共鳴状態にあったとされる候補。観測弧は6日間。" },
+      { name:"2021 XO3", sub:"", tier:"k3", type:"複合型 H-RS（将来入る候補）", a:0.725, e:0.484, i:4.94, om:110, w:149, H:24.9, cc:8, arc:4, moid:0.00702, pha:false, lib:{c:180,A:164,T:660},
+        note:"約200〜400年後にH-RS複合型に入るとされた候補。観測弧は4日間。" },
+      { name:"2022 BL5", sub:"", tier:"k2", type:"準衛星型 RS", a:0.724, e:0.530, i:12.2, om:127, w:166, H:23.9, cc:7, arc:9, moid:0.0416, pha:false, lib:{c:0,A:24,T:150},
+        note:"Carruba et al. 2024の積分の全期間を通じて準衛星型（RS）の共鳴配置に留まった天体。同論文の共鳴角の図でRSの代表例として描かれている。" },
+      { name:"2022 CD", sub:"", tier:"k2", type:"準衛星型 RS", a:0.724, e:0.683, i:6.67, om:136, w:154, H:23.6, cc:5, arc:9, moid:0.003, pha:false, lib:{c:0,A:28,T:170},
+        note:"準衛星型に全期間留まったもう1つ。離心率0.683は準衛星型では最大級に大きく、近日点0.23 auは水星軌道の内側、遠日点1.22 auは火星軌道近くに達する。" },
+      { name:"2022 UA13", sub:"", tier:"k3", type:"複合型 T-RS（候補）", a:0.724, e:0.585, i:8.25, om:213, w:27, H:26.0, cc:6, arc:5, moid:0.0000578, pha:false, lib:{c:50,A:74,T:500},
+        note:"地球MOID（地球軌道との最小距離）が約0.000058 au＝約8,600 kmと極端に小さい。軌道同士がほぼ交差しているという意味で、衝突の予告ではない。−50〜+500年の間T-RS複合型にあり、その後は共鳴から外れて循環軌道に移るとされる。" },
+      { name:"2023 BB1", sub:"", tier:"k2", type:"複合型 T-RS（L5側）", a:0.723, e:0.590, i:10.8, om:303, w:21, H:24.7, cc:7, arc:5, moid:0.0213, pha:false, lib:{c:-55,A:76,T:540},
+        note:"積分の全期間を通じてL5側のT-RS複合型にあった天体。2025年の研究（Carruba et al.）では準衛星型（RS）の例として図示もされている。型の境界は時間とともに移ろう。" },
+      { name:"2023 QS7", sub:"", tier:"k3", type:"遷移型（ジャンピング）", a:0.726, e:0.701, i:30.5, om:328, w:213, H:21.5, cc:4, arc:758, moid:null, pha:false, lib:{c:180,A:150,T:820},
+        note:"離心率0.701・傾斜角30.5°と、大きくゆがんで立った軌道。共軌道天体の力学カタログ（Pan & Gallardo）では、共軌道の状態を移り変わる「ジャンピング」型に分類される。Carruba et al. 2025の危険度研究で個別対象に挙げられている。", moidNote:true },
+      { name:"2024 AF6", sub:"", tier:"k2", type:"複合型 H-RS（L4側）", a:0.726, e:0.407, i:15.1, om:183, w:120, H:23.8, cc:6, arc:51, moid:0.133, pha:false, lib:{c:180,A:166,T:660},
+        note:"積分の全期間を通じてL4側のH-RS複合型にあった天体。地球MOIDは0.133 auと比較的大きく、地球からは遠い軌道。" },
+      { name:"2026 LO4", sub:"", tier:"k4", type:"馬蹄形–準衛星 複合型", a:0.722, e:0.194, i:25.1, om:308, w:110, H:19.0, cc:4, arc:112, moid:0.254, pha:false, lib:{c:180,A:138,T:350},
+        note:"2026年6月7日に薄明サーベイ（DECam）で発見。離心率0.19は既知の伴走天体で最小で、水星軌道も地球軌道も横切らない初の金星共軌道天体。軌道全体が地球軌道の内側にあるアティラ型でもある。秤動周期は約350年（論文値）、今の配置の寿命は25万年以上と見積もられている。推定直径は約600 mで最大級の可能性。軌道は112日間・30回の観測に基づく（条件コード4）。" }
+    ];
+    var TIER_LABEL = { k1:"確実", k2:"型が特定", k3:"候補", k4:"最新" };
+    var TIER_COLOR = { k1:"#e9b949", k2:"#4cc2a5", k3:"#8fa1b5", k4:"#f0653a" };
+    var D2R = Math.PI / 180;
+
+    /* ============ orbital mechanics (schematic libration model) ============ */
+    var VENUS = { a: 0.7233, period: 0.61519 }; /* yr */
+    var nV = 2 * Math.PI / VENUS.period;
+    var LAM_V0 = 0.9;
+    function lamVenus(t) { return LAM_V0 + nV * t; }
+    function phiOf(o, t) {
+      var v = o.lib.c + o.lib.A * Math.sin(2 * Math.PI * t / o.lib.T + o.phase);
+      return v * D2R;
+    }
+    function keplerE(M, e) {
+      M = Math.atan2(Math.sin(M), Math.cos(M));
+      var E = M + e * Math.sin(M);
+      for (var k = 0; k < 6; k++) E = E - (E - e * Math.sin(E) - M) / (1 - e * Math.cos(E));
+      return E;
+    }
+    /* heliocentric ecliptic position (au) of object o at sim-time t (yr) */
+    function posOf(o, t) {
+      var lam = lamVenus(t) + phiOf(o, t);
+      var pom = (o.om + o.w) * D2R;
+      var M = lam - pom;
+      var E = keplerE(M, o.e);
+      var nu = 2 * Math.atan2(Math.sqrt(1 + o.e) * Math.sin(E / 2), Math.sqrt(1 - o.e) * Math.cos(E / 2));
+      var r = o.a * (1 - o.e * Math.cos(E));
+      var xp = r * Math.cos(nu), yp = r * Math.sin(nu);
+      var cw = Math.cos(o.w * D2R), sw = Math.sin(o.w * D2R);
+      var x1 = xp * cw - yp * sw, y1 = xp * sw + yp * cw;
+      var ci = Math.cos(o.i * D2R), si = Math.sin(o.i * D2R);
+      var y2 = y1 * ci, z2 = y1 * si;
+      var co = Math.cos(o.om * D2R), so = Math.sin(o.om * D2R);
+      return { x: x1 * co - y2 * so, y: x1 * so + y2 * co, z: z2, r: r };
+    }
+    function venusPos(t) {
+      var lam = lamVenus(t);
+      return { x: VENUS.a * Math.cos(lam), y: VENUS.a * Math.sin(lam) };
+    }
+    function planetPos(a, e, pomDeg, n, M0, t) {
+      var M = M0 + n * t;
+      var E = keplerE(M, e);
+      var nu = 2 * Math.atan2(Math.sqrt(1 + e) * Math.sin(E / 2), Math.sqrt(1 - e) * Math.cos(E / 2));
+      var r = a * (1 - e * Math.cos(E));
+      var lam = pomDeg * D2R + nu;
+      return { x: r * Math.cos(lam), y: r * Math.sin(lam), r: r };
+    }
+    var MERCURY = { a: 0.3871, e: 0.2056, pom: 77.46, n: 2 * Math.PI / 0.24085, M0: 3.1 };
+    var EARTH = { a: 1.0, e: 0.0167, pom: 102.94, n: 2 * Math.PI, M0: 5.3 };
+    /* position in Venus-centred rotating frame */
+    function relPos(o, t) {
+      var p = posOf(o, t), v = venusPos(t), lam = lamVenus(t);
+      var dx = p.x - v.x, dy = p.y - v.y;
+      var c = Math.cos(-lam), s = Math.sin(-lam);
+      return { x: dx * c - dy * s, y: dx * s + dy * c };
+    }
+    OBJECTS.forEach(function (o, idx) { o.phase = idx * 2.399963; o.idx = idx; });
+
+    /* ============ state ============ */
+    var selected = OBJECTS[OBJECTS.length - 1]; /* 2026 LO4 */
+    var simT = 0, playing = true;
+    var speedYr = 0.12;
+
+    function diameterM(H) { return 1329 / Math.sqrt(0.12) * Math.pow(10, -H / 5) * 1000; }
+    function fmtD(H) {
+      var m = diameterM(H);
+      if (m >= 1000) return "約 " + (m / 1000).toFixed(2).replace(/0$/, "") + " km";
+      if (m >= 400) return "約 " + Math.round(m / 50) * 50 + " m";
+      return "約 " + Math.max(10, Math.round(m / 10) * 10) + " m";
+    }
+    function qOf(o) { return o.a * (1 - o.e); }
+    function QOf(o) { return o.a * (1 + o.e); }
+    function periodDays(o) { return 365.256 * Math.pow(o.a, 1.5); }
+
+    /* ============ list + detail ============ */
+    var listEl = document.getElementById("objList");
+    var detailEl = document.getElementById("detail");
+    function renderList(filter) {
+      listEl.innerHTML = "";
+      OBJECTS.forEach(function (o) {
+        if (filter !== "all" && o.tier !== filter) return;
+        var li = document.createElement("li");
+        var b = document.createElement("button");
+        b.type = "button"; b.className = "objcard";
+        b.setAttribute("aria-current", o === selected ? "true" : "false");
+        b.innerHTML = '<span class="nm"></span><span class="tp"></span><span class="el"></span>';
+        b.querySelector(".nm").textContent = o.name;
+        var badge = document.createElement("span");
+        badge.className = "badge " + o.tier; badge.textContent = TIER_LABEL[o.tier];
+        b.querySelector(".nm").appendChild(badge);
+        b.querySelector(".tp").textContent = o.type;
+        b.querySelector(".el").textContent = "a " + o.a.toFixed(3) + " au ／ e " + o.e.toFixed(2) + " ／ i " + o.i.toFixed(1) + "°";
+        b.addEventListener("click", function () { select(o, true); });
+        li.appendChild(b); listEl.appendChild(li);
+      });
+    }
+    function renderDetail() {
+      var o = selected;
+      var badges = "";
+      if (QOf(o) > 0.9832) badges += '<span class="badge warn">地球軌道を横断</span>';
+      else badges += '<span class="badge info">アティラ型（地球軌道の内側）</span>';
+      if (qOf(o) < 0.4672) badges += '<span class="badge warn">水星軌道を横断</span>';
+      if (o.pha) badges += '<span class="badge warn">PHA指定</span>';
+      var rows = [
+        ["共軌道の型", o.type],
+        ["確度", TIER_LABEL[o.tier] + (o.tier === "k1" ? "（2017年以前から知られる5個）" : o.tier === "k2" ? "（Carruba et al. 2024で型を特定）" : o.tier === "k3" ? "（一時的な共軌道の候補）" : "（2026年発見）")],
+        ["軌道長半径 a", o.a.toFixed(3) + " au（金星は0.723 au）"],
+        ["公転周期", periodDays(o).toFixed(1) + " 日（金星は224.7日）"],
+        ["離心率 e", o.e.toFixed(3)],
+        ["軌道傾斜角 i", o.i.toFixed(2) + "°"],
+        ["近日点 q ／ 遠日点 Q", qOf(o).toFixed(3) + " au ／ " + QOf(o).toFixed(3) + " au"],
+        ["昇交点黄経 Ω ／ 近日点引数 ω", o.om.toFixed(1) + "° ／ " + o.w.toFixed(1) + "°"],
+        ["絶対等級 H", o.H.toFixed(1) + " 等"],
+        ["推定直径", fmtD(o.H) + "（アルベド0.12仮定）"],
+        ["軌道条件コード", o.cc + "（0が最良・9が最粗）"],
+        ["観測弧", o.arc >= 365 ? (o.arc / 365.25).toFixed(1) + " 年" : o.arc + " 日"],
+        ["地球MOID", o.moid == null ? "—" : (o.moid < 0.001 ? o.moid.toExponential(2) + " au" : o.moid.toFixed(4).replace(/0+$/, "").replace(/\.$/, "") + " au")]
+      ];
+      var html = "<h3>" + o.name + '<span class="badge ' + o.tier + '">' + TIER_LABEL[o.tier] + "</span></h3>";
+      if (o.sub) html += '<p class="sub">' + o.sub + "</p>";
+      html += '<div class="badges">' + badges + "</div><table>";
+      rows.forEach(function (r) { html += "<tr><th>" + r[0] + "</th><td>" + r[1] + "</td></tr>"; });
+      html += "</table><p class=\"note\">" + o.note + "</p>";
+      detailEl.innerHTML = html;
+      document.getElementById("insetObj").textContent = o.name;
+      var pc = document.getElementById("pickerCurrent");
+      if (pc) pc.textContent = o.name;
+      document.querySelectorAll(".picker-item").forEach(function (it) {
+        it.setAttribute("aria-current", it.getAttribute("data-name") === o.name ? "true" : "false");
+      });
+      buildInsetPath();
+      syncListSelection();
+    }
+    function syncListSelection() {
+      var cards = listEl.querySelectorAll(".objcard");
+      cards.forEach(function (c) {
+        var nm = c.querySelector(".nm").childNodes[0].textContent;
+        c.setAttribute("aria-current", nm === selected.name ? "true" : "false");
+      });
+    }
+    function select(o, scroll) {
+      selected = o; insetTrail = [];
+      renderDetail();
+      if (scroll) document.getElementById("stage").scrollIntoView({ behavior: "smooth", block: "nearest" });
+    }
+    document.querySelectorAll(".filters button").forEach(function (b) {
+      b.addEventListener("click", function () {
+        document.querySelectorAll(".filters button").forEach(function (x) { x.setAttribute("aria-pressed", "false"); });
+        b.setAttribute("aria-pressed", "true");
+        renderList(b.getAttribute("data-filter"));
+      });
+    });
+
+    /* ============ scatter chart (inline SVG) ============ */
+    (function buildScatter() {
+      var svg = document.getElementById("scatter");
+      var css = getComputedStyle(document.documentElement);
+      var ink = css.getPropertyValue("--ink").trim() || "#1c222b";
+      var ink2 = css.getPropertyValue("--ink-2").trim() || "#4c5563";
+      var line = css.getPropertyValue("--line").trim() || "#d5d9d2";
+      var W = 720, Hh = 430, L = 48, R = 16, T = 28, B = 40;
+      var pw = W - L - R, ph = Hh - T - B;
+      var xMax = 0.75, yMax = 50;
+      function X(e) { return L + pw * e / xMax; }
+      function Y(i) { return T + ph * (1 - i / yMax); }
+      var s = "";
+      for (var gx = 0; gx <= 0.7; gx += 0.1) {
+        s += '<line x1="' + X(gx) + '" y1="' + T + '" x2="' + X(gx) + '" y2="' + (T + ph) + '" stroke="' + line + '" stroke-width="1"/>';
+        s += '<text x="' + X(gx) + '" y="' + (T + ph + 18) + '" font-size="11" fill="' + ink2 + '" text-anchor="middle">' + gx.toFixed(1) + "</text>";
+      }
+      for (var gy = 0; gy <= 50; gy += 10) {
+        s += '<line x1="' + L + '" y1="' + Y(gy) + '" x2="' + (L + pw) + '" y2="' + Y(gy) + '" stroke="' + line + '" stroke-width="1"/>';
+        s += '<text x="' + (L - 7) + '" y="' + (Y(gy) + 4) + '" font-size="11" fill="' + ink2 + '" text-anchor="end">' + gy + "</text>";
+      }
+      s += '<line x1="' + X(0.36) + '" y1="' + T + '" x2="' + X(0.36) + '" y2="' + (T + ph) + '" stroke="#bc3f21" stroke-width="1.5" stroke-dasharray="5 4"/>';
+      s += '<text x="' + (X(0.36) + 6) + '" y="' + (T + 12) + '" font-size="11.5" fill="#bc3f21">地球軌道横断の目安 e≈0.36</text>';
+      s += '<text x="' + (L + pw / 2) + '" y="' + (Hh - 4) + '" font-size="12.5" fill="' + ink + '" text-anchor="middle">離心率 e</text>';
+      s += '<text x="' + L + '" y="' + (T - 8) + '" font-size="12.5" fill="' + ink + '" text-anchor="start">軌道傾斜角 i（度）</text>';
+      var labels = {
+        "2026 LO4": { dx: 10, dy: 4, anchor: "start" },
+        "2020 SB": { dx: -4, dy: -12, anchor: "end" },
+        "2020 CL1": { dx: 10, dy: 4, anchor: "start" },
+        "Zoozve": { dx: 10, dy: 14, anchor: "start" },
+        "2023 QS7": { dx: -10, dy: 4, anchor: "end" },
+        "2001 CK32": { dx: -10, dy: -8, anchor: "end" }
+      };
+      OBJECTS.forEach(function (o) {
+        var cx = X(o.e), cy = Y(o.i);
+        s += '<circle cx="' + cx + '" cy="' + cy + '" r="' + (o.tier === "k4" ? 7.5 : 5.5) + '" fill="' + TIER_COLOR[o.tier] + '"' + (o.tier === "k4" ? ' stroke="' + ink + '" stroke-width="1.5"' : "") + "><title>" + o.name + "： e " + o.e.toFixed(3) + "、i " + o.i.toFixed(1) + "°</title></circle>";
+        var lb = labels[o.name];
+        if (lb) s += '<text x="' + (cx + lb.dx) + '" y="' + (cy + lb.dy) + '" font-size="12" font-weight="700" fill="' + ink + '" text-anchor="' + lb.anchor + '">' + o.name + "</text>";
+      });
+      svg.innerHTML = s;
+    })();
+
+    /* ============ archetype mini diagrams (Venus-centred rotating frame) ============ */
+    function archePath(o, steps) {
+      var pts = [];
+      for (var k = 0; k <= steps; k++) {
+        var t = o.lib.T * k / steps;
+        pts.push(relPos(o, t));
+      }
+      return pts;
+    }
+    (function drawArchetypes() {
+      var defs = {
+        rs: { a: 0.724, e: 0.410, i: 9.04, om: 231, w: 355, lib: { c: 0, A: 24, T: 150 }, phase: 0.7 },
+        tad: { a: 0.724, e: 0.420, i: 4.09, om: 168, w: 133, lib: { c: 60, A: 26, T: 240 }, phase: 0.4 },
+        horse: { a: 0.724, e: 0.300, i: 5.0, om: 40, w: 80, lib: { c: 180, A: 171, T: 600 }, phase: 0.2 },
+        comp: { a: 0.724, e: 0.383, i: 8.15, om: 109, w: 234, lib: { c: 180, A: 168, T: 640 }, phase: 1.1 }
+      };
+      document.querySelectorAll("canvas.arche").forEach(function (cv) {
+        var o = defs[cv.getAttribute("data-arch")];
+        if (!o) return;
+        var ctx = cv.getContext("2d");
+        var W = cv.width, Hh = cv.height, cx = W / 2, cy = Hh / 2;
+        var pts = archePath(o, 1600);
+        var maxR = 0.1;
+        pts.forEach(function (p) { maxR = Math.max(maxR, Math.hypot(p.x, p.y)); });
+        var sc = (W / 2 - 14) / (maxR * 1.08);
+        ctx.strokeStyle = "rgba(233,185,73,.75)"; ctx.lineWidth = 1.6; ctx.beginPath();
+        pts.forEach(function (p, k) {
+          var X = cx + p.x * sc, Y = cy - p.y * sc;
+          if (k === 0) ctx.moveTo(X, Y); else ctx.lineTo(X, Y);
+        });
+        ctx.stroke();
+        /* Sun direction arrow (direction only, not the Sun's position) */
+        ctx.strokeStyle = "rgba(255,215,106,.7)"; ctx.lineWidth = 1.4;
+        ctx.beginPath(); ctx.moveTo(38, cy); ctx.lineTo(17, cy); ctx.stroke();
+        ctx.fillStyle = "#ffd76a";
+        ctx.beginPath(); ctx.moveTo(8, cy); ctx.lineTo(18, cy - 4.5); ctx.lineTo(18, cy + 4.5); ctx.closePath(); ctx.fill();
+        /* Venus */
+        ctx.fillStyle = "#e9b949";
+        ctx.beginPath(); ctx.arc(cx, cy, 5, 0, 7); ctx.fill();
+        ctx.fillStyle = "#e8ecf1"; ctx.font = "11px sans-serif";
+        ctx.fillText("金星", cx + 9, cy + 4);
+        ctx.fillStyle = "#9fb0c3";
+        ctx.fillText("太陽の方向", 22, cy - 8);
+      });
+    })();
+
+    /* ============ main + inset canvases ============ */
+    var mainCv = document.getElementById("mainCanvas");
+    var rotCv = document.getElementById("rotCanvas");
+    var mctx = mainCv.getContext("2d");
+    var rctx = rotCv.getContext("2d");
+    function fitCanvas(cv) {
+      var dpr = Math.min(2, window.devicePixelRatio || 1);
+      var w = cv.clientWidth, h = cv.clientHeight;
+      if (cv.width !== Math.round(w * dpr) || cv.height !== Math.round(h * dpr)) {
+        cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr);
+      }
+      return { w: cv.width, h: cv.height };
+    }
+    function orbitPath(ctx, o, cx, cy, sc) {
+      ctx.beginPath();
+      for (var k = 0; k <= 128; k++) {
+        var nu = 2 * Math.PI * k / 128;
+        var r = o.a * (1 - o.e * o.e) / (1 + o.e * Math.cos(nu));
+        var xp = r * Math.cos(nu), yp = r * Math.sin(nu);
+        var cw = Math.cos(o.w * D2R), sw = Math.sin(o.w * D2R);
+        var x1 = xp * cw - yp * sw, y1 = xp * sw + yp * cw;
+        var ci = Math.cos(o.i * D2R), si = Math.sin(o.i * D2R);
+        var y2 = y1 * ci;
+        var co = Math.cos(o.om * D2R), so = Math.sin(o.om * D2R);
+        var X = x1 * co - y2 * so, Y = x1 * so + y2 * co;
+        if (k === 0) ctx.moveTo(cx + X * sc, cy - Y * sc); else ctx.lineTo(cx + X * sc, cy - Y * sc);
+      }
+      ctx.closePath();
+    }
+    function drawMain() {
+      var d = fitCanvas(mainCv), ctx = mctx;
+      var W = d.w, Hh = d.h, cx = W / 2, cy = Hh / 2;
+      var sc = (Math.min(W, Hh) / 2 - 26) / 1.22;
+      ctx.clearRect(0, 0, W, Hh);
+      /* planet orbits */
+      ctx.lineWidth = 1;
+      ctx.strokeStyle = "rgba(140,150,165,.45)";
+      orbitPath(ctx, { a: MERCURY.a, e: MERCURY.e, i: 0, om: 0, w: MERCURY.pom }, cx, cy, sc); ctx.stroke();
+      ctx.strokeStyle = "rgba(233,185,73,.88)";
+      ctx.lineWidth = Math.max(1.9, W * 0.0026);
+      ctx.beginPath(); ctx.arc(cx, cy, VENUS.a * sc, 0, 7); ctx.stroke();
+      ctx.lineWidth = 1;
+      ctx.strokeStyle = "rgba(110,168,221,.5)";
+      orbitPath(ctx, { a: EARTH.a, e: EARTH.e, i: 0, om: 0, w: EARTH.pom }, cx, cy, sc); ctx.stroke();
+      /* L4 / L5 */
+      var lv = lamVenus(simT);
+      ctx.fillStyle = "rgba(233,185,73,.85)";
+      ctx.font = Math.round(W * 0.013) + "px sans-serif";
+      [60, -60].forEach(function (off, ix) {
+        var a4 = lv + off * D2R;
+        var x = cx + VENUS.a * Math.cos(a4) * sc, y = cy - VENUS.a * Math.sin(a4) * sc;
+        ctx.beginPath(); ctx.arc(x, y, Math.max(2, W * 0.003), 0, 7); ctx.fill();
+        ctx.fillText(ix === 0 ? "L4" : "L5", x + 6, y - 5);
+      });
+      /* 全天体の軌道は常時表示（切り替えボタンなし） */
+      ctx.lineWidth = 1;
+      OBJECTS.forEach(function (o) {
+        if (o === selected) return;
+        ctx.strokeStyle = TIER_COLOR[o.tier]; ctx.globalAlpha = 0.30;
+        orbitPath(ctx, o, cx, cy, sc); ctx.stroke();
+      });
+      ctx.globalAlpha = 1;
+      /* 金星の軌道は基準の円として、薄い軌道群の上にもう一度重ねて見失わないようにする */
+      ctx.strokeStyle = "rgba(233,185,73,.88)";
+      ctx.lineWidth = Math.max(1.9, W * 0.0026);
+      ctx.beginPath(); ctx.arc(cx, cy, VENUS.a * sc, 0, 7); ctx.stroke();
+      ctx.lineWidth = 1;
+      /* 選択中の天体の軌道はその上に太く重ねる */
+      ctx.strokeStyle = TIER_COLOR[selected.tier]; ctx.lineWidth = Math.max(1.4, W * 0.0018);
+      orbitPath(ctx, selected, cx, cy, sc); ctx.stroke();
+      /* Sun */
+      var g = ctx.createRadialGradient(cx, cy, 0, cx, cy, W * 0.035);
+      g.addColorStop(0, "rgba(255,215,106,.95)"); g.addColorStop(0.35, "rgba(255,190,80,.55)"); g.addColorStop(1, "rgba(255,190,80,0)");
+      ctx.fillStyle = g; ctx.beginPath(); ctx.arc(cx, cy, W * 0.035, 0, 7); ctx.fill();
+      ctx.fillStyle = "#ffe9a8"; ctx.beginPath(); ctx.arc(cx, cy, Math.max(3.5, W * 0.006), 0, 7); ctx.fill();
+      /* planets */
+      var mp = planetPos(MERCURY.a, MERCURY.e, MERCURY.pom, MERCURY.n, MERCURY.M0, simT);
+      var ep = planetPos(EARTH.a, EARTH.e, EARTH.pom, EARTH.n, EARTH.M0, simT);
+      var vp = venusPos(simT);
+      function planetDot(p, r, color, label) {
+        var x = cx + p.x * sc, y = cy - p.y * sc;
+        ctx.fillStyle = color; ctx.beginPath(); ctx.arc(x, y, r, 0, 7); ctx.fill();
+        ctx.fillStyle = "#e8ecf1"; ctx.font = Math.round(W * 0.014) + "px sans-serif"; ctx.fillText(label, x + r + 4, y + 4);
+      }
+      planetDot(mp, Math.max(2.4, W * 0.0035), "#b9bdc4", "水星");
+      planetDot(ep, Math.max(3.2, W * 0.0048), "#6ea8dd", "地球");
+      planetDot(vp, Math.max(4.2, W * 0.0062), "#e9b949", "金星");
+      ctx.fillStyle = "#e8ecf1"; ctx.font = Math.round(W * 0.014) + "px sans-serif"; ctx.fillText("太陽", cx + W * 0.012, cy + 4);
+      /* objects */
+      ctx.font = Math.round(W * 0.0125) + "px sans-serif";
+      OBJECTS.forEach(function (o) {
+        var p = posOf(o, simT);
+        var x = cx + p.x * sc, y = cy - p.y * sc;
+        var isSel = o === selected;
+        ctx.fillStyle = TIER_COLOR[o.tier];
+        ctx.beginPath(); ctx.arc(x, y, isSel ? Math.max(4.5, W * 0.006) : Math.max(2.4, W * 0.0034), 0, 7); ctx.fill();
+        if (isSel) { ctx.strokeStyle = "#fff"; ctx.lineWidth = 1.4; ctx.beginPath(); ctx.arc(x, y, Math.max(7.5, W * 0.0095), 0, 7); ctx.stroke(); }
+        /* 名前ラベルは常時表示 */
+        ctx.fillStyle = isSel ? "#fff" : "rgba(232,236,241,.75)";
+        ctx.fillText(o.name, x + 8, y - 6);
+      });
+    }
+    /* inset: precomputed full libration path for selected object */
+    var insetPath = [], insetMaxR = 1, insetTrail = [];
+    function buildInsetPath() {
+      insetPath = []; insetTrail = [];
+      var o = selected, N = 1400;
+      insetMaxR = 0.05;
+      for (var k = 0; k <= N; k++) {
+        var p = relPos(o, o.lib.T * k / N);
+        insetPath.push(p);
+        insetMaxR = Math.max(insetMaxR, Math.hypot(p.x, p.y));
+      }
+      insetMaxR *= 1.12;
+    }
+    function drawInset() {
+      var d = fitCanvas(rotCv), ctx = rctx;
+      var W = d.w, Hh = d.h, cx = W / 2, cy = Hh / 2;
+      var sc = (Math.min(W, Hh) / 2 - 10) / insetMaxR;
+      ctx.clearRect(0, 0, W, Hh);
+      /* reference circle: Venus orbit radius scale */
+      ctx.strokeStyle = "rgba(159,176,195,.18)"; ctx.lineWidth = 1;
+      ctx.beginPath(); ctx.arc(cx, cy, VENUS.a * sc, 0, 7); ctx.stroke();
+      /* L4/L5 relative positions (fixed in this frame) */
+      ctx.fillStyle = "rgba(233,185,73,.8)";
+      ctx.font = Math.round(W * 0.045) + "px sans-serif";
+      [[-0.3617, 0.6265, "L4"], [-0.3617, -0.6265, "L5"]].forEach(function (m) {
+        var x = cx + m[0] * sc, y = cy - m[1] * sc;
+        if (x < 0 || x > W || y < 0 || y > Hh) return;
+        ctx.beginPath(); ctx.arc(x, y, Math.max(1.8, W * 0.008), 0, 7); ctx.fill();
+        ctx.fillText(m[2], x + 5, y - 4);
+      });
+      /* full libration path */
+      ctx.strokeStyle = TIER_COLOR[selected.tier]; ctx.globalAlpha = 0.5; ctx.lineWidth = Math.max(1.1, W * 0.005);
+      ctx.beginPath();
+      insetPath.forEach(function (p, k) {
+        var X = cx + p.x * sc, Y = cy - p.y * sc;
+        if (k === 0) ctx.moveTo(X, Y); else ctx.lineTo(X, Y);
+      });
+      ctx.stroke(); ctx.globalAlpha = 1;
+      /* recent trail */
+      if (insetTrail.length > 1) {
+        ctx.strokeStyle = "#fff"; ctx.globalAlpha = 0.85; ctx.lineWidth = Math.max(1.4, W * 0.007);
+        ctx.beginPath();
+        insetTrail.forEach(function (p, k) {
+          var X = cx + p.x * sc, Y = cy - p.y * sc;
+          if (k === 0) ctx.moveTo(X, Y); else ctx.lineTo(X, Y);
+        });
+        ctx.stroke(); ctx.globalAlpha = 1;
+      }
+      /* Sun direction arrow (Sun is fixed toward -x in this frame) — 方向だけを示す矢印で、太陽の位置ではない。矢じりが枠の端で見切れないよう内側に余白を取る */
+      var tipX = Math.max(6, W * 0.016);
+      var headLen = Math.max(8, W * 0.032);
+      var tailX = cx - Math.max(14, W * 0.055);
+      ctx.strokeStyle = "rgba(255,215,106,.55)"; ctx.lineWidth = Math.max(1.2, W * 0.006);
+      ctx.beginPath(); ctx.moveTo(tailX, cy); ctx.lineTo(tipX + headLen * 0.7, cy); ctx.stroke();
+      ctx.fillStyle = "#ffd76a";
+      ctx.beginPath();
+      ctx.moveTo(tipX, cy);
+      ctx.lineTo(tipX + headLen, cy - headLen * 0.42);
+      ctx.lineTo(tipX + headLen, cy + headLen * 0.42);
+      ctx.closePath(); ctx.fill();
+      ctx.font = Math.round(W * 0.045) + "px sans-serif";
+      ctx.fillText("太陽の方向", tipX + 2, cy - Math.max(9, W * 0.03));
+      /* Venus */
+      ctx.fillStyle = "#e9b949";
+      ctx.beginPath(); ctx.arc(cx, cy, Math.max(3.6, W * 0.017), 0, 7); ctx.fill();
+      ctx.fillStyle = "#e8ecf1"; ctx.font = Math.round(W * 0.048) + "px sans-serif";
+      ctx.fillText("金星", cx + 8, cy + 4);
+      /* current position */
+      var p = relPos(selected, simT);
+      var x = cx + p.x * sc, y = cy - p.y * sc;
+      ctx.fillStyle = "#fff";
+      ctx.beginPath(); ctx.arc(x, y, Math.max(3.2, W * 0.015), 0, 7); ctx.fill();
+      ctx.strokeStyle = TIER_COLOR[selected.tier]; ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.arc(x, y, Math.max(5.4, W * 0.026), 0, 7); ctx.stroke();
+      /* scale note */
+      ctx.fillStyle = "rgba(159,176,195,.95)"; ctx.font = Math.round(W * 0.042) + "px sans-serif";
+      ctx.fillText("枠の半径 ≒ " + insetMaxR.toFixed(2) + " au", 8, Hh - 8);
+    }
+
+    /* ============ controls + loop ============ */
+    var playBtn = document.getElementById("playBtn");
+    playBtn.addEventListener("click", function () {
+      playing = !playing;
+      playBtn.setAttribute("aria-pressed", playing ? "true" : "false");
+      playBtn.textContent = playing ? "❚❚" : "▶";
+      playBtn.setAttribute("aria-label", playing ? "一時停止" : "再生");
+    });
+    var speedInput = document.getElementById("speed");
+    function applySpeed() {
+      var v = Number(speedInput.value) / 100;
+      speedYr = 0.03 * Math.pow(600, v);
+      document.getElementById("speedVal").textContent = speedYr < 1 ? speedYr.toFixed(2) + " 年/秒" : speedYr < 10 ? speedYr.toFixed(1) + " 年/秒" : Math.round(speedYr) + " 年/秒";
+    }
+    speedInput.addEventListener("input", applySpeed); applySpeed();
+
+    /* ============ body picker popup ============
+       天体選択はドックの真上に開く全幅シート（position:fixed）。
+       下端はドックの実高さに合わせるので、画面幅やセーフエリアに
+       関わらずドックと隙間なく接し、ページスクロールなしで選べる。 */
+    var pickerBtn = document.getElementById("pickerBtn");
+    var pickerPop = document.getElementById("pickerPop");
+    var pickerItems = document.getElementById("pickerItems");
+    var dockEl = document.querySelector(".controls");
+    function placePicker() {
+      pickerPop.style.bottom = dockEl.offsetHeight + "px";
+    }
+    function openPicker() {
+      placePicker();
+      pickerPop.hidden = false;
+      pickerBtn.setAttribute("aria-expanded", "true");
+    }
+    window.addEventListener("resize", function () { if (!pickerPop.hidden) placePicker(); });
+    function closePicker() { pickerPop.hidden = true; pickerBtn.setAttribute("aria-expanded", "false"); }
+    OBJECTS.forEach(function (o) {
+      var b = document.createElement("button");
+      b.type = "button"; b.className = "picker-item";
+      b.setAttribute("data-name", o.name);
+      b.setAttribute("aria-current", o === selected ? "true" : "false");
+      var dot = document.createElement("span"); dot.className = "dot"; dot.style.background = TIER_COLOR[o.tier];
+      var pn = document.createElement("span"); pn.className = "pn"; pn.textContent = o.name;
+      var pt = document.createElement("span"); pt.className = "pt"; pt.textContent = o.type;
+      b.appendChild(dot); b.appendChild(pn); b.appendChild(pt);
+      b.addEventListener("click", function () { select(o, false); closePicker(); pickerBtn.focus(); });
+      pickerItems.appendChild(b);
+    });
+    pickerBtn.addEventListener("click", function (e) { e.stopPropagation(); if (pickerPop.hidden) openPicker(); else closePicker(); });
+    pickerPop.addEventListener("click", function (e) { e.stopPropagation(); });
+    document.getElementById("pickerClose").addEventListener("click", function () { closePicker(); pickerBtn.focus(); });
+    document.addEventListener("keydown", function (e) {
+      if (e.key === "Escape" && !pickerPop.hidden) { closePicker(); pickerBtn.focus(); }
+    });
+
+    var clockEl = document.getElementById("clockYears");
+    var phiEl = document.getElementById("phiVal");
+    var lastTs = null, lastTrailT = -1;
+    function frame(ts) {
+      if (lastTs == null) lastTs = ts;
+      var dt = Math.min(0.05, (ts - lastTs) / 1000); lastTs = ts;
+      if (playing) {
+        simT += dt * speedYr;
+        var rp = relPos(selected, simT);
+        if (simT - lastTrailT > selected.lib.T / 500) {
+          insetTrail.push(rp); lastTrailT = simT;
+          var win = selected.lib.T * 0.14;
+          while (insetTrail.length > 2 && simT - (lastTrailT - win) > win && insetTrail.length > 260) insetTrail.shift();
+          if (insetTrail.length > 260) insetTrail.splice(0, insetTrail.length - 260);
+        }
+      }
+      drawMain(); drawInset();
+      clockEl.textContent = Math.floor(simT);
+      var deg = phiOf(selected, simT) / D2R;
+      deg = ((deg + 540) % 360) - 180;
+      phiEl.textContent = (deg >= 0 ? "+" : "") + deg.toFixed(0) + "°";
+      requestAnimationFrame(frame);
+    }
+    renderList("all");
+    renderDetail();
+    requestAnimationFrame(frame);
+    </script>
+  </body>
+</html>
