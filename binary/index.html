@@ -1,0 +1,1741 @@
+<!doctype html>
+<html lang="ja">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="color-scheme" content="light dark" />
+    <link rel="icon" href="data:," />
+    <title>連星ビューア</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@400;500;700;900&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
+    <style>
+      button, [role="button"], select, summary, input:not([type="checkbox"], [type="radio"]) { min-height: 2rem; }
+      * { box-sizing: border-box; }
+      :root {
+        --bg: #f2f1ec;
+        --panel: #fbfaf7;
+        --panel-2: #eceae3;
+        --ink: #1c1e24;
+        --ink-2: #565b66;
+        --line: #d8d5cb;
+        --gold: #a97b12;
+        --gold-soft: #f3e5c3;
+        --blue: #33629e;
+        --blue-soft: #dbe7f5;
+        --stage: #05070d;
+        --stage-line: #232c3f;
+        --stage-ink: #e8ecf4;
+        --stage-ink-2: #93a0b8;
+        --accent-a: #e8b64c;
+        --accent-b: #7fb2e5;
+        --radius: 14px;
+        color-scheme: light dark;
+      }
+      @media (prefers-color-scheme: dark) {
+        :root {
+          --bg: #0b0e13;
+          --panel: #12161f;
+          --panel-2: #171c27;
+          --ink: #e8ecf4;
+          --ink-2: #9aa3b5;
+          --line: #262d3d;
+          --gold: #e3b341;
+          --gold-soft: #2c2410;
+          --blue: #7fb2e5;
+          --blue-soft: #16283f;
+          --stage: #04060b;
+          --stage-line: #232c3f;
+        }
+      }
+      html { -webkit-text-size-adjust: 100%; }
+      body {
+        margin: 0;
+        background: var(--bg);
+        color: var(--ink);
+        font-family: "Noto Sans JP", "Hiragino Kaku Gothic ProN", sans-serif;
+        line-height: 1.65;
+      }
+      .mono { font-family: "IBM Plex Mono", ui-monospace, monospace; font-variant-numeric: tabular-nums; }
+      .wrap { max-width: 1240px; margin: 0 auto; padding: 20px 16px 48px; }
+
+      header.top { padding: 10px 2px 18px; border-bottom: 2px solid var(--ink); margin-bottom: 18px; }
+      header.top h1 { font-size: clamp(26px, 5vw, 40px); font-weight: 900; letter-spacing: .04em; margin: 0; }
+      .title-row { display: flex; align-items: center; gap: 12px; margin-bottom: 6px; }
+
+      /* ---------- preset picker ---------- */
+      .presets { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; margin-bottom: 16px; }
+      .preset {
+        text-align: left; cursor: pointer; border: 1px solid var(--line); background: var(--panel);
+        border-radius: 10px; padding: 10px 12px; min-height: 56px; color: var(--ink);
+        font-family: inherit; display: flex; flex-direction: column; gap: 1px;
+      }
+      .preset:hover { border-color: var(--gold); }
+      .preset[aria-pressed="true"] { border-color: var(--gold); background: var(--gold-soft); box-shadow: inset 0 0 0 1px var(--gold); }
+      .preset .pname { font-weight: 700; font-size: 15px; }
+      .preset .pname .constel { font-size: 11px; font-weight: 500; color: var(--ink-2); }
+      .preset .pmeta { font-size: 11.5px; color: var(--ink-2); line-height: 1.9; }
+      .preset .badge { display: inline-block; border: 1px solid; border-radius: 999px; padding: 0 7px; line-height: 1.65; font-weight: 700; font-size: 11px; vertical-align: middle; white-space: nowrap; }
+      .preset .badge-multi { border-color: var(--gold); color: var(--gold); background: var(--gold-soft); }
+      .preset .badge-planet { border-color: var(--blue); color: var(--blue); background: var(--blue-soft); }
+      .preset.custom { border-style: dashed; }
+
+      /* ---------- layout ---------- */
+      .layout { display: grid; grid-template-columns: minmax(0, 1fr) 320px; gap: 16px; align-items: start; }
+      @media (max-width: 900px) { .layout { grid-template-columns: minmax(0, 1fr); } }
+
+      /* ---------- stage ---------- */
+      .stage {
+        background: var(--stage); border: 1px solid var(--stage-line); border-radius: var(--radius);
+        overflow: hidden; color: var(--stage-ink); scroll-margin-top: 12px;
+      }
+      .stage-head {
+        display: flex; flex-wrap: wrap; gap: 6px 18px; align-items: baseline;
+        padding: 12px 16px 10px; border-bottom: 1px solid var(--stage-line);
+      }
+      .stage-head .sysname { font-size: 19px; font-weight: 900; letter-spacing: .03em; }
+      .stage-head .sysname .constel { font-size: 12.5px; font-weight: 500; color: var(--stage-ink-2); letter-spacing: 0; }
+      .stage .sysen { color: var(--stage-ink-2); font-size: 12px; }
+      .stage-meta {
+        display: flex; flex-wrap: wrap; gap: 6px 18px; align-items: flex-start;
+        padding: 10px 16px 12px; border-top: 1px solid var(--stage-line);
+      }
+      .wiki-link {
+        display: inline-block; margin-top: 5px; font-size: 12.5px; font-weight: 700;
+        color: #f0cd7e; text-decoration: none; border: 1px solid var(--stage-line);
+        border-radius: 999px; padding: 3px 12px; background: #101623; line-height: 1.5;
+      }
+      .wiki-link:hover, .wiki-link:focus-visible { border-color: var(--gold); text-decoration: underline; }
+      .wiki-more { margin: 14px 0 0; font-size: 13.5px; }
+      .wiki-more a { color: var(--blue); font-weight: 700; text-decoration: underline; text-underline-offset: 3px; }
+      .wiki-more a:hover { color: var(--gold); }
+      .stage-meta .live { margin-left: auto; flex: 1 1 360px; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px 16px; }
+      .live .lv { font-size: 12px; color: var(--stage-ink-2); min-width: 0; }
+      .live .lv b { display: block; font-size: 15px; color: var(--stage-ink); font-weight: 600; }
+      .canvas-box { position: relative; }
+      canvas#sky { display: block; width: 100%; height: auto; aspect-ratio: 4 / 3; touch-action: none; cursor: grab; }
+      @media (max-width: 560px) { canvas#sky { aspect-ratio: 1 / 1; } }
+      .scalebar {
+        position: absolute; left: 14px; bottom: 10px; color: var(--stage-ink-2);
+        font-size: 11px; pointer-events: none;
+      }
+      .scalebar .bar { height: 3px; background: var(--stage-ink-2); margin-bottom: 3px; }
+      .zoom-bar {
+        display: flex; align-items: center; gap: 14px;
+        padding: 8px 14px 4px; border-top: 1px solid var(--stage-line);
+      }
+      .zoom-bar label { display: flex; align-items: baseline; gap: 8px; font-size: 13px; font-weight: 700; white-space: nowrap; }
+      .zoom-bar label output { font-weight: 600; color: var(--gold); }
+      .zoom-bar input[type="range"] { flex: 1 1 auto; min-width: 0; accent-color: var(--gold); min-height: 32px; }
+      /* ---------- side panel ---------- */
+      .panel { background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); padding: 16px; margin-bottom: 16px; }
+      .panel h2 { font-size: 14px; font-weight: 900; letter-spacing: .08em; margin: 0 0 12px; padding-bottom: 8px; border-bottom: 1px solid var(--line); }
+      .ctl { margin-bottom: 14px; }
+      .ctl:last-child { margin-bottom: 0; }
+      .ctl label { display: flex; justify-content: space-between; font-size: 13px; font-weight: 700; margin-bottom: 4px; }
+      .ctl label output { font-weight: 600; color: var(--gold); }
+      .ctl input[type="range"] { width: 100%; accent-color: var(--gold); min-height: 32px; }
+      .ctl select {
+        width: 100%; font-family: inherit; font-size: 14px; padding: 6px 8px;
+        border: 1px solid var(--line); border-radius: 8px; background: var(--panel); color: var(--ink); min-height: 38px;
+      }
+      .meta-links { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 5px; }
+      .meta-links .wiki-link { margin-top: 0; }
+      .stage-meta .tgl {
+        background: #101623; border-color: var(--stage-line); color: var(--stage-ink-2);
+        font-size: 12.5px; min-height: 28px; padding: 3px 12px; line-height: 1.5;
+      }
+      .stage-meta .tgl:hover, .stage-meta .tgl:focus-visible { border-color: var(--gold); }
+      .stage-meta .tgl[aria-pressed="true"] { background: var(--gold); border-color: var(--gold); color: #1c1503; }
+      .tgl {
+        cursor: pointer; font-family: inherit; font-size: 12.5px; font-weight: 700;
+        border: 1px solid var(--line); background: var(--panel-2); color: var(--ink-2);
+        border-radius: 999px; padding: 5px 12px; min-height: 36px;
+      }
+      .tgl[aria-pressed="true"] { background: var(--ink); border-color: var(--ink); color: var(--bg); }
+      .starctl { border-top: 1px dashed var(--line); padding-top: 12px; margin-top: 12px; }
+      .starctl .sname { font-weight: 900; font-size: 13.5px; margin-bottom: 8px; display: flex; align-items: center; gap: 8px; }
+      .dot { width: 12px; height: 12px; border-radius: 50%; flex: none; }
+      .dot.a { background: var(--accent-a); box-shadow: 0 0 8px var(--accent-a); }
+      .dot.b { background: var(--accent-b); box-shadow: 0 0 8px var(--accent-b); }
+      .hidden { display: none !important; }
+
+      /* ---------- data table ---------- */
+      table.data { width: 100%; border-collapse: collapse; font-size: 13.5px; }
+      table.data th, table.data td { padding: 7px 6px; border-bottom: 1px solid var(--line); text-align: left; vertical-align: top; }
+      table.data th { color: var(--ink-2); font-weight: 500; width: 42%; white-space: nowrap; }
+      table.data td { font-weight: 700; }
+      table.data td .sub { display: block; font-weight: 400; font-size: 12px; color: var(--ink-2); }
+
+      /* ---------- lower sections ---------- */
+      .below { margin-top: 16px; }
+      .below .panel { margin-bottom: 0; }
+      .desc { font-size: 14.5px; margin: 0; }
+      .desc + .desc { margin-top: 10px; }
+      .star-cards { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 14px; }
+      @media (max-width: 480px) { .star-cards { grid-template-columns: 1fr; } }
+      .star-card { border: 1px solid var(--line); border-radius: 10px; padding: 12px; background: var(--panel-2); }
+      .star-card .sname { font-weight: 900; font-size: 15px; display: flex; gap: 8px; align-items: center; margin-bottom: 6px; }
+      .star-card dl { margin: 0; font-size: 12.5px; display: grid; grid-template-columns: auto 1fr; gap: 2px 10px; }
+      .star-card dt { color: var(--ink-2); }
+      .star-card dd { margin: 0; font-weight: 700; text-align: right; }
+      .star-card .extra-note { margin: 8px 0 0; font-size: 12px; color: var(--ink-2); }
+      .star-card.planet-card { border-style: dashed; }
+      .star-card .ptag { font-size: 10.5px; font-weight: 700; color: var(--ink-2); border: 1px solid var(--line); border-radius: 999px; padding: 1px 8px; margin-left: auto; line-height: 1.6; }
+      .viewer-bar { display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: center; margin-bottom: 12px; }
+      .backbtn {
+        cursor: pointer; font-family: inherit; font-size: 18px; font-weight: 900; line-height: 1;
+        border: 1px solid var(--ink); background: var(--panel); color: var(--ink);
+        border-radius: 50%; width: 42px; height: 42px; min-height: 42px; padding: 0;
+        display: inline-flex; align-items: center; justify-content: center; flex: none;
+      }
+      .backbtn:hover { background: var(--gold-soft); border-color: var(--gold); }
+      .viewer-bar .vhint { font-size: 12.5px; color: var(--ink-2); }
+      .screen-head { margin: 2px 2px 12px; }
+      .screen-head h2 { font-size: 17px; font-weight: 900; margin: 0 0 2px; letter-spacing: .04em; }
+      .screen-head p { margin: 0; font-size: 13px; color: var(--ink-2); }
+      footer { margin-top: 26px; padding-top: 14px; border-top: 1px solid var(--line); color: var(--ink-2); font-size: 12.5px; }
+      footer p { margin: 0 0 6px; }
+    </style>
+  </head>
+  <body>
+    <div class="wrap">
+      <header class="top">
+        <div class="title-row">
+          <button class="backbtn hidden" id="btnBack" type="button" aria-label="一覧に戻る" title="一覧に戻る">←</button>
+          <h1>連星ビューア</h1>
+        </div>
+      </header>
+
+      <section id="screenList" aria-label="星系の一覧">
+        <div class="screen-head">
+          <h2>星系を選ぶ</h2>
+          <p>全21星系＋カスタム。多重星は主ペアに加えて全ての星の階層軌道を表示します。惑星が見つかっている星系では惑星の軌道も表示し、ビューアの「惑星に接近」ボタンで拡大できます。</p>
+        </div>
+        <div class="presets" id="presets" role="group" aria-label="連星系の選択"></div>
+      </section>
+
+      <section id="screenViewer" class="hidden" aria-label="連星ビューア">
+      <div class="layout">
+        <section class="stage" aria-label="連星のシミュレーション">
+          <div class="stage-head">
+            <div>
+              <span class="sysname" id="sysName">—</span>
+            </div>
+          </div>
+          <div class="canvas-box">
+            <canvas id="sky" width="960" height="720"></canvas>
+            <div class="scalebar"><div class="bar" id="scaleBar"></div><span class="mono" id="scaleTxt"></span></div>
+          </div>
+          <div class="zoom-bar">
+            <label for="rngZoom">ズーム <output class="mono" id="outZoom">×1.0</output></label>
+            <input type="range" id="rngZoom" min="40" max="1000" value="100" aria-label="ズーム" />
+          </div>
+          <div class="stage-meta">
+            <div>
+              <span class="sysen" id="sysEn"></span>
+              <div class="meta-links">
+                <button class="tgl hidden" id="tglFocus" type="button" aria-pressed="false">惑星に接近</button>
+                <button class="tgl" id="tglWarp" type="button" aria-pressed="true">場の歪み</button>
+                <button class="tgl" id="tglRoche" type="button" aria-pressed="false">ロッシュローブ</button>
+                <a class="wiki-link" id="wikiLink" href="https://ja.wikipedia.org/wiki/%E3%82%B7%E3%83%AA%E3%82%A6%E3%82%B9" target="_blank" rel="noopener noreferrer">Wikipedia</a>
+              </div>
+            </div>
+            <div class="live">
+              <span class="lv">経過時間<b class="mono" id="elapsed">0 日</b></span>
+              <span class="lv">現在の星間距離<b class="mono" id="lvDist">—</b></span>
+              <span class="lv">見かけの分離角<b class="mono" id="lvSep">—</b></span>
+            </div>
+          </div>
+        </section>
+
+        <aside>
+          <div class="panel hidden" id="customPanel">
+            <h2>カスタム連星</h2>
+            <div class="ctl">
+              <label for="rngA">軌道長半径 a <output class="mono" id="outA">10 AU</output></label>
+              <input type="range" id="rngA" min="0" max="100" value="55" />
+            </div>
+            <div class="ctl">
+              <label for="rngE">離心率 e <output class="mono" id="outE">0.30</output></label>
+              <input type="range" id="rngE" min="0" max="90" value="30" />
+            </div>
+            <p class="mono" style="font-size:12.5px;color:var(--ink-2);margin:4px 0 0;">ケプラーの第3法則による周期：<b id="customPeriod" style="color:var(--ink);">—</b></p>
+            <div class="starctl">
+              <div class="sname"><span class="dot a"></span>主星 A</div>
+              <div class="ctl">
+                <label for="rngM1">質量 <output class="mono" id="outM1">1.0 M☉</output></label>
+                <input type="range" id="rngM1" min="10" max="2000" value="100" />
+              </div>
+              <div class="ctl">
+                <label for="selSp1">スペクトル型</label>
+                <select id="selSp1">
+                  <option value="B">B型（青白）</option>
+                  <option value="A">A型（白）</option>
+                  <option value="F">F型（黄白）</option>
+                  <option value="G" selected>G型（黄）</option>
+                  <option value="K">K型（橙）</option>
+                  <option value="M">M型（赤）</option>
+                  <option value="WD">白色矮星</option>
+                </select>
+              </div>
+            </div>
+            <div class="starctl">
+              <div class="sname"><span class="dot b"></span>伴星 B</div>
+              <div class="ctl">
+                <label for="rngM2">質量 <output class="mono" id="outM2">0.8 M☉</output></label>
+                <input type="range" id="rngM2" min="10" max="2000" value="80" />
+              </div>
+              <div class="ctl">
+                <label for="selSp2">スペクトル型</label>
+                <select id="selSp2">
+                  <option value="B">B型（青白）</option>
+                  <option value="A">A型（白）</option>
+                  <option value="F">F型（黄白）</option>
+                  <option value="G">G型（黄）</option>
+                  <option value="K" selected>K型（橙）</option>
+                  <option value="M">M型（赤）</option>
+                  <option value="WD">白色矮星</option>
+                </select>
+              </div>
+            </div>
+          </div>
+
+          <div class="panel">
+            <h2>この星系のデータ</h2>
+            <table class="data">
+              <tbody id="dataBody"></tbody>
+            </table>
+          </div>
+        </aside>
+      </div>
+
+      <div class="below">
+        <section class="panel" aria-label="解説">
+          <h2>解説</h2>
+          <div id="descBox"></div>
+          <div class="star-cards" id="starCards"></div>
+          <p class="wiki-more" id="wikiMoreWrap">出典・さらに詳しく：<a id="wikiLink2" href="https://ja.wikipedia.org/wiki/%E3%82%B7%E3%83%AA%E3%82%A6%E3%82%B9" target="_blank" rel="noopener noreferrer">Wikipedia「シリウス」</a></p>
+        </section>
+      </div>
+      </section>
+
+      <footer>
+        <p>軌道要素は代表値です（アルビレオの軌道は推定値）。星の大きさは見やすさのため誇張しており、白色矮星など小さな天体は最小サイズで表示しています。ロッシュローブ表示は、有効ポテンシャル（2星の重力＋遠心力）を軌道面に描いたもので、白い太線が2つのローブが接する臨界面（8の字）です。「場の歪み」表示は、軌道面の下に浮かぶ格子が各星の質量に応じて沈み込む模式表現です（窪みの深さは系で最も重い星を基準に質量に比例。一般相対論の厳密な計算ではありません）。</p>
+        <p>シミュレーションは二体問題（ケプラー運動）で計算しています。三重星以上の多重星や、近接連星の質量移動などの効果は含みません。</p>
+        <p>多重星の階層軌道は模式表示です：内側ペアはその重心の周りを、外側の星はペア全体の重心（または親星）の周りを回るように描いていますが、内側ペアの間隔は拡大し、外側の軌道の距離と周期は圧縮して表示しています。外側の軌道要素が確定していない星系では推定値を使い、データ表と解説にその旨を明記しています。実数値はデータ表・解説・星カードを参照してください。</p>
+        <p>惑星の軌道も模式表示です。プロキシマ・ケンタウリの惑星は、恒星間のスケールでは見えないほど小さい軌道のため大幅に拡大し、公転の速さも見やすいよう調整しています（ケプラー16bは連星との相対スケールどおりに描いています）。実数値はデータ表と惑星カードを参照してください。</p>
+      </footer>
+    </div>
+
+    <script>
+    (function () {
+      "use strict";
+
+      /* ================= data ================= */
+      var SP = {
+        O:  { color: "#9db4ff", temp: 30000, label: "O型" },
+        B:  { color: "#aabfff", temp: 15000, label: "B型" },
+        A:  { color: "#eef2ff", temp: 9000,  label: "A型" },
+        F:  { color: "#fff3d6", temp: 6800,  label: "F型" },
+        G:  { color: "#ffe9a8", temp: 5778,  label: "G型" },
+        K:  { color: "#ffc98a", temp: 4500,  label: "K型" },
+        M:  { color: "#ff9a6b", temp: 3400,  label: "M型" },
+        WD: { color: "#dfe9ff", temp: 12000, label: "白色矮星" },
+        BH: { color: "#000000", temp: 0,      label: "ブラックホール" }
+      };
+      function star(name, spKey, spLabel, mass, radius, lum, kind) {
+        return { name: name, sp: spKey, spLabel: spLabel, mass: mass, radius: radius, lum: lum, kind: kind || "star" };
+      }
+      var SYSTEMS = [
+        {
+          id: "sirius", name: "シリウス", constellation: "おおいぬ座", en: "Sirius · おおいぬ座 α星",
+          wiki: "https://ja.wikipedia.org/wiki/%E3%82%B7%E3%83%AA%E3%82%A6%E3%82%B9", wikiTitle: "シリウス",
+          distLy: 8.60, periodDays: 50.13 * 365.25, a: 19.8, e: 0.59, incl: 50,
+          stars: [
+            star("シリウスA", "A", "A1V", 2.06, 1.71, 25.4),
+            star("シリウスB", "WD", "DA2（白色矮星）", 1.02, 0.0084, 0.056, "wd")
+          ],
+          desc: [
+            "全天で最も明るく見える恒星。主星Aは太陽の約2倍の質量を持つA型星で、伴星Bは地球ほどの大きさしかない白色矮星です。Bの存在は1844年にベッセルが主星のふらつきから予言し、1862年に実際に発見されました——見えない伴星を重力から見つけた最初の例です。",
+            "楕円軌道を約50年で一周し、2星の距離は約8〜32 AUのあいだで大きく変化します。白色矮星は恒星が燃え尽きた芯で、かつては主星より重い星だったと考えられています。"
+          ]
+        },
+        {
+          id: "alphacen", name: "アルファ・ケンタウリ", constellation: "ケンタウルス座", en: "Alpha Centauri · ケンタウルス座 α星（3重星系）",
+          wiki: "https://ja.wikipedia.org/wiki/%E3%82%B1%E3%83%B3%E3%82%BF%E3%82%A6%E3%83%AB%E3%82%B9%E5%BA%A7%E3%82%A2%E3%83%AB%E3%83%95%E3%82%A1%E6%98%9F", wikiTitle: "ケンタウルス座アルファ星",
+          distLy: 4.37, periodDays: 79.76 * 365.25, a: 23.4, e: 0.52, incl: 55,
+          multi: "3重星系（A・Bのペア＋プロキシマ）", multiLabel: "3重星系",
+          stars: [
+            star("A星", "G", "G2V", 1.08, 1.22, 1.52),
+            star("B星", "K", "K1V", 0.91, 0.86, 0.50)
+          ],
+          companions: [
+            { star: star("プロキシマ・ケンタウリ", "M", "M5.5Ve（赤色矮星）", 0.12, 0.15, 0.0017),
+              center: "bary", a: 13000, e: 0.50, periodDays: 550000 * 365.25, displayA: 100, displayPeriodFactor: 6, rotOffset: 35, approx: true,
+              note: "第3の星。A・Bペア全体の重心の周りを約13,000 AU離れて回る階層軌道で表示しています（軌道は推定値、距離と周期は模式表示のため圧縮）。周りには惑星プロキシマb・dが見つかっています。" }
+          ],
+          planets: [
+            { name: "プロキシマb", host: 2, a: 0.049, periodDays: 11.19, e: 0.02, displayA: 7, displayPeriodDays: 24000, phase0: 0.15, color: "#7fd4a8",
+              massTxt: "約1.07 M⊕（下限）",
+              note: "プロキシマのハビタブルゾーンを約11.2日で回る地球サイズの惑星。視線速度法で発見され、軌道傾斜角は不明でトランジットはしません。" },
+            { name: "プロキシマd", host: 2, a: 0.029, periodDays: 5.12, e: 0.04, displayA: 4.2, displayPeriodDays: 15000, phase0: 0.55, color: "#e8b06a",
+              massTxt: "約0.26 M⊕（下限）",
+              note: "bの内側を約5.1日で回る、より小さな惑星。2022年に確認されました。" }
+          ],
+          desc: [
+            "太陽系に最も近い恒星系（4.37光年）。太陽によく似たG型のA星と、やや小さなK型のB星が約80年周期で回り合います。2星の距離は土星軌道ほど（約11 AU）から冥王星軌道ほど（約36 AU）まで変化します。",
+            "実はこの系は3重星です。A・Bペアの外側を、赤色矮星プロキシマ・ケンタウリが約13,000 AU（約0.2光年）離れたところを約55万年周期で回っています。プロキシマは太陽に最も近い恒星（4.25光年）で、その周りには地球サイズの惑星プロキシマbと、より内側を回る小さな惑星プロキシマdが見つかっています。A・Bとは桁違いに遠いため、ビューアでは階層軌道として、プロキシマがA・Bペア全体の重心の周りを回る姿も模式表示しています（距離・周期は圧縮表示、軌道要素は推定値）。",
+            "ビューアではプロキシマの周りを回る2つの惑星の軌道も模式表示しています。惑星の軌道は恒星同士の間隔に比べて桁違いに小さいため大幅に拡大してあり、ステージ下の「惑星に接近」ボタンでプロキシマの周りだけを拡大表示できます。"
+          ]
+        },
+        {
+          id: "procyon", name: "プロキオン", constellation: "こいぬ座", en: "Procyon · こいぬ座 α星",
+          wiki: "https://ja.wikipedia.org/wiki/%E3%83%97%E3%83%AD%E3%82%AD%E3%82%AA%E3%83%B3", wikiTitle: "プロキオン",
+          distLy: 11.46, periodDays: 40.84 * 365.25, a: 15.0, e: 0.41, incl: 50,
+          stars: [
+            star("プロキオンA", "F", "F5IV-V", 1.50, 2.05, 6.9),
+            star("プロキオンB", "WD", "DA（白色矮星）", 0.60, 0.012, 0.0005, "wd")
+          ],
+          desc: [
+            "冬の大三角の一角をなす明るい星。シリウスと同じく、主星のふらつきから伴星（白色矮星）の存在が予言され、1896年にリック天文台で発見されました。",
+            "約41年周期の楕円軌道で、距離は約9〜21 AUのあいだを変化します。伴星Bは主星の約15,000分の1の明るさしかありません。"
+          ]
+        },
+        {
+          id: "cyg61", name: "はくちょう座61番星", constellation: "はくちょう座", en: "61 Cygni · はくちょう座",
+          wiki: "https://ja.wikipedia.org/wiki/はくちょう座61番星", wikiTitle: "はくちょう座61番星",
+          distLy: 11.40, periodDays: 659 * 365.25, a: 84.6, e: 0.49, incl: 60,
+          stars: [
+            star("A星", "K", "K5V", 0.70, 0.665, 0.085),
+            star("B星", "K", "K7V", 0.63, 0.595, 0.039)
+          ],
+          desc: [
+            "1838年、ベッセルがこの星で史上初めて年周視差の測定に成功し、恒星までの距離が実測されました。天文学史に残る星です。",
+            "よく似た2つのK型矮星が約659年という長い周期で回り合います。固有運動が大きいことでも知られ、「空飛ぶ星（Flying Star）」の異名を持ちます。"
+          ]
+        },
+        {
+          id: "algol", name: "アルゴル", constellation: "ペルセウス座", en: "Algol · ペルセウス座 β星（食連星）",
+          wiki: "https://ja.wikipedia.org/wiki/%E3%82%A2%E3%83%AB%E3%82%B4%E3%83%AB", wikiTitle: "アルゴル",
+          distLy: 93, periodDays: 2.867, a: 0.065, e: 0.0, incl: 81,
+          multi: "3重星系（A・Bの食連星ペア＋C星）", multiLabel: "3重星系",
+          stars: [
+            star("アルゴルA", "B", "B8V", 3.17, 2.73, 180),
+            star("アルゴルB", "K", "K0IV", 0.70, 3.48, 6.4)
+          ],
+          companions: [
+            { star: star("アルゴルC", "A", "A7m", 1.76, 1.73, 9.5),
+              center: "bary", a: 2.69, e: 0.23, periodDays: 679.9, displayA: 0.28, displayPeriodFactor: 3, rotOffset: 50,
+              note: "第3の星。A・Bペア全体の重心の周りを約680日周期で回る階層軌道で表示しています（間隔は模式表示のため拡大）。" }
+          ],
+          desc: [
+            "約2.87日ごとに明るさが3分の1ほどに落ちる食連星。「悪魔の星」という名の通り、古代から不吉な星とされてきましたが、変光の周期性に気づいたのは1783年のグッドリックとされています。",
+            "明るいB型の主星の前を、大きくて暗いK型準巨星の伴星が横切ると主極小が起きます。実際は三重星で、第3の星アルゴルCがA・Bペアの周りを約680日で回っています。ビューアではその階層軌道も模式表示しています。"
+          ]
+        },
+        {
+          id: "kepler16", name: "ケプラー16", constellation: "はくちょう座", en: "Kepler-16 · はくちょう座（周連星惑星）",
+          wiki: "https://ja.wikipedia.org/wiki/ケプラー16", wikiTitle: "ケプラー16",
+          distLy: 245, periodDays: 41.08, a: 0.224, e: 0.159, incl: 84,
+          stars: [
+            star("ケプラー16A", "K", "K型矮星", 0.69, 0.65, 0.148),
+            star("ケプラー16B", "M", "M型矮星", 0.20, 0.23, 0.0057)
+          ],
+          planets: [
+            { name: "ケプラー16b", host: "bary", a: 0.705, periodDays: 228.78, e: 0.007, displayA: 0.705, displayPeriodDays: 228.78, phase0: 0.3, color: "#9fc6e8",
+              massTxt: "約0.33 M♃（木星質量）",
+              note: "2つの星のペア全体の周りを約229日で回る周連星惑星。半径は木星の約0.75倍のガス惑星で、軌道面は連星の軌道面とほぼ一致しています（ずれ約0.4°）。トランジットで発見されました。" }
+          ],
+          desc: [
+            "NASAのケプラー宇宙望遠鏡が見つけた連星で、2つの太陽の周りを回る惑星ケプラー16bで有名です。映画『スター・ウォーズ』のタトゥイーンのように、惑星からは2つの夕日が見えるはずです。",
+            "K型とM型の小さな星が約41日で回り合う食連星で、惑星はその外側を約229日で公転しています。",
+            "ビューアでもケプラー16bの軌道を表示しています。この星系では惑星の軌道が連星と同程度の大きさのため、相対スケールどおりに描けます。ステージ下の「惑星に接近」ボタンで惑星の軌道に合わせて拡大表示できます。"
+          ]
+        },
+        {
+          id: "cygx1", name: "はくちょう座X-1", constellation: "はくちょう座", en: "Cygnus X-1 · ブラックホール連星",
+          wiki: "https://ja.wikipedia.org/wiki/%E3%81%AF%E3%81%8F%E3%81%A1%E3%82%87%E3%81%86%E5%BA%A7X-1", wikiTitle: "はくちょう座X-1",
+          distLy: 7200, periodDays: 5.60, a: 0.244, e: 0.02, incl: 30,
+          stars: [
+            star("ブラックホール", "BH", "恒星質量ブラックホール", 21.2, 0.00009, 0, "bh"),
+            star("伴星（青色超巨星）", "B", "O9.7Iab", 40.6, 22, 300000)
+          ],
+          desc: [
+            "1964年に発見された強いX線源で、ブラックホールの存在が初めて強く示された天体です。約21太陽質量のブラックホールと、約41太陽質量の青色超巨星が5.6日周期で回り合っています。",
+            "超巨星から流れ出したガスがブラックホールへ落ち込む際に降着円盤を作り、高温になってX線を放ちます。ビューアでは黒い円と円盤のリングで表現しています（大きさは誇張）。"
+          ]
+        },
+        {
+          id: "albireo", name: "アルビレオ", constellation: "はくちょう座", en: "Albireo · はくちょう座 β星（二重星）",
+          wiki: "https://ja.wikipedia.org/wiki/%E3%82%A2%E3%83%AB%E3%83%93%E3%83%AC%E3%82%AA", wikiTitle: "アルビレオ",
+          distLy: 430, periodDays: 100000 * 365.25, a: 4300, e: 0.30, incl: 55, approx: true,
+          multi: "多重星系（A星自体がAa・Acのペア）", multiLabel: "多重星系",
+          stars: [
+            star("アルビレオA（Aa）", "K", "K3II（輝巨星）", 5.0, 69, 1200),
+            star("アルビレオB", "B", "B8V", 3.3, 2.6, 230)
+          ],
+          companions: [
+            { star: star("アルビレオAc", "A", "A型主系列星", 2.7, 2.0, 60),
+              center: 0, a: 50, e: 0.30, periodDays: 122 * 365.25, displayA: 700, displayPeriodFactor: 0.5, rotOffset: 40, approx: true,
+              note: "A星のすぐ近くを回る伴星。主星の重心の周りを回る階層軌道で表示しています（軌道は推定値、間隔は模式表示のため拡大）。" }
+          ],
+          desc: [
+            "はくちょう座のくちばしにあたる星で、金色のA星と青色のB星の色の対比が美しいことで知られる二重星です。小望遠鏡で楽しめる代表的な天体です。",
+            "2星が本当に重力で結ばれた連星かどうかは長く議論があり、軌道要素は確定していません。ここでは連星と仮定した推定値で表示しています（周期・軌道は概算）。"
+          ]
+        },
+        {
+          id: "mizar", name: "ミザール", constellation: "おおぐま座", en: "Mizar · おおぐま座 ζ星（6重星）",
+          wiki: "https://ja.wikipedia.org/wiki/%E3%83%9F%E3%82%B6%E3%83%BC%E3%83%AB", wikiTitle: "ミザール",
+          distLy: 83, periodDays: 2800 * 365.25, a: 340, e: 0.50, incl: 55, approx: true,
+          multi: "6重星系（ミザールA・Bの各ペア＋アルコルのペア）", multiLabel: "6重星系",
+          stars: [
+            star("ミザールAa", "A", "A2V", 2.22, 2.4, 33),
+            star("ミザールBa", "A", "A5V", 1.60, 1.8, 12)
+          ],
+          companions: [
+            { star: star("ミザールAb", "A", "A型主系列星", 1.9, 2.0, 20),
+              center: 0, a: 0.13, e: 0.54, periodDays: 20.54, displayA: 46, displayPeriodFactor: 0.40, rotOffset: 30, approx: true,
+              note: "ミザールAの分光伴星。主星の周りを約20.5日で回る階層軌道で表示しています（間隔は模式表示のため拡大、軌道は推定値）。" },
+            { star: star("ミザールBb", "A", "A型主系列星", 1.4, 1.6, 9),
+              center: 1, a: 0.8, e: 0.30, periodDays: 175, displayA: 40, displayPeriodFactor: 0.55, rotOffset: 70, approx: true,
+              note: "ミザールBの分光伴星。主星の周りを回る階層軌道で表示しています（間隔は模式表示のため拡大、軌道は推定値）。" },
+            { star: star("アルコルA", "A", "A5V", 1.8, 1.8, 14),
+              center: "bary", a: 30000, e: 0.30, periodDays: 1000000 * 365.25, displayA: 980, displayPeriodFactor: 6, rotOffset: 20, approx: true,
+              note: "肉眼二重星の相手。ミザール全体の重心の周りを大きく回る階層軌道で表示しています（軌道は推定値、距離と周期は模式表示のため圧縮）。" },
+            { star: star("アルコルB", "M", "M3.5V（赤色矮星）", 0.35, 0.4, 0.01),
+              center: "comp:2", a: 25, e: 0.30, periodDays: 100 * 365.25, displayA: 60, displayPeriodFactor: 0.5, rotOffset: 55, approx: true,
+              note: "アルコルAの伴星（赤色矮星）。アルコルAの周りを回る階層軌道で表示しています（軌道は推定値、間隔は模式表示のため拡大）。" }
+          ],
+          desc: [
+            "北斗七星の柄の先から2番目にある二重星。すぐそばのアルコルと並ぶ姿は肉眼二重星として古くから知られ、視力検査にも使われました。",
+            "実はミザールA・Bのそれぞれが分光連星で、アルコルも連星のため、全体では6重星系です。ビューアでは6星すべての階層軌道を模式表示しています（主ペアの周期・軌道は概算、内側ペアとアルコルの軌道は推定値）。"
+          ]
+        },
+        {
+          id: "trapezium", name: "トラピジウム", constellation: "オリオン座", en: "Trapezium · オリオン座 θ¹星（多重星）",
+          wiki: "http://ja.wikipedia.org/wiki/トラペジウム", wikiTitle: "トラペジウム",
+          distLy: 1344, periodDays: 1000 * 365.25, a: 150, e: 0.30, incl: 50, approx: true,
+          multi: "多重星系（A・B・C・Dの4星を中心とする若い星団）", multiLabel: "多重星系",
+          stars: [
+            star("トラピジウムC", "O", "O6V", 45, 10, 250000),
+            star("トラピジウムA", "B", "B0.5V", 15, 5, 10000)
+          ],
+          companions: [
+            { star: star("トラピジウムB", "B", "B型主系列星", 10, 4, 5000),
+              center: "bary", a: 200, e: 0.30, periodDays: 1500 * 365.25, displayA: 250, displayPeriodFactor: 4, rotOffset: 45, approx: true,
+              note: "台形をなす星の1つ。C・Aペア全体の重心の周りを回る階層軌道で表示しています（軌道は推定値）。" },
+            { star: star("トラピジウムD", "B", "B型主系列星", 12, 4.5, 7000),
+              center: "bary", a: 300, e: 0.30, periodDays: 2500 * 365.25, displayA: 340, displayPeriodFactor: 5, rotOffset: 85, approx: true,
+              note: "台形をなす星の1つ。C・Aペア全体の重心の周りを回る階層軌道で表示しています（軌道は推定値）。" }
+          ],
+          desc: [
+            "オリオン大星雲の中心で生まれたばかりの若い星の集まり。台形（トラピジウム）に並ぶ4つの明るい星が、周囲のガスを紫外線で照らして星雲を輝かせています。",
+            "最も重いC星は表面温度が約4万度もあるO型星です。ビューアではC・Aのペアに加え、B星とD星がペア全体の重心の周りを回る階層軌道も模式表示しています（軌道は概算・推定値）。"
+          ]
+        },
+        {
+          id: "epslyr", name: "ダブルダブル", constellation: "こと座", en: "Double Double · こと座 ε星（4重星）",
+          wiki: "https://ja.wikipedia.org/wiki/こと座イプシロン星", wikiTitle: "こと座イプシロン星",
+          distLy: 162, periodDays: 400000 * 365.25, a: 10400, e: 0.30, incl: 55, approx: true,
+          multi: "4重星系（ε¹・ε²の各ペア）", multiLabel: "4重星系",
+          stars: [
+            star("こと座ε¹A", "A", "A3V", 2.00, 2.2, 30),
+            star("こと座ε²A", "A", "A5V", 1.90, 2.0, 25)
+          ],
+          companions: [
+            { star: star("こと座ε¹B", "F", "F型主系列星", 1.50, 1.6, 12),
+              center: 0, a: 3, e: 0.30, periodDays: 1804, displayA: 1100, displayPeriodFactor: 0.45, rotOffset: 35, approx: true,
+              note: "ε¹の伴星。主星の周りを回る階層軌道で表示しています（間隔は模式表示のため拡大、軌道は推定値）。" },
+            { star: star("こと座ε²B", "A", "A型主系列星", 1.70, 1.8, 18),
+              center: 1, a: 1, e: 0.30, periodDays: 585, displayA: 950, displayPeriodFactor: 0.6, rotOffset: 75, approx: true,
+              note: "ε²の伴星。主星の周りを回る階層軌道で表示しています（間隔は模式表示のため拡大、軌道は推定値）。" }
+          ],
+          desc: [
+            "「二重の二重」という意味の愛称を持つ4重星。双眼鏡では2つの星に分かれ、望遠鏡で高倍率にすると、そのそれぞれがさらに二重星であることが分かります。",
+            "ε¹とε²は1万AU以上も離れてゆっくり回り合い、それぞれの内部でもペアが回っています。ビューアでは4星すべての階層軌道を模式表示しています（大きなペアの周期・軌道は概算、内側ペアの軌道は推定値）。"
+          ]
+        },
+        {
+          id: "castor", name: "カストル", constellation: "ふたご座", en: "Castor · ふたご座 α星（6重星）",
+          wiki: "https://ja.wikipedia.org/wiki/%E3%82%AB%E3%82%B9%E3%83%88%E3%83%AB_(%E6%81%92%E6%98%9F)", wikiTitle: "カストル (恒星)",
+          distLy: 51, periodDays: 467 * 365.25, a: 100, e: 0.36, incl: 60,
+          multi: "6重星系（A・B・Cの3組のペア）", multiLabel: "6重星系",
+          stars: [
+            star("カストルAa", "A", "A1V", 2.76, 2.4, 49),
+            star("カストルBa", "A", "A5V", 2.30, 1.9, 25)
+          ],
+          companions: [
+            { star: star("カストルAb", "A", "A型主系列星", 1.8, 1.8, 18),
+              center: 0, a: 0.11, e: 0.01, periodDays: 9.21, displayA: 14, displayPeriodFactor: 0.40, rotOffset: 30, approx: true,
+              note: "カストルAの分光伴星（周期約9.2日）。主星の周りを回る階層軌道で表示しています（間隔は模式表示のため拡大）。" },
+            { star: star("カストルBb", "A", "A型主系列星", 1.6, 1.6, 12),
+              center: 1, a: 0.06, e: 0.01, periodDays: 2.93, displayA: 12, displayPeriodFactor: 0.55, rotOffset: 65, approx: true,
+              note: "カストルBの分光伴星（周期約2.9日）。主星の周りを回る階層軌道で表示しています（間隔は模式表示のため拡大）。" },
+            { star: star("カストルCa（YY星A）", "M", "M0.5V（赤色矮星）", 0.62, 0.62, 0.07),
+              center: "bary", a: 1060, e: 0.30, periodDays: 14000 * 365.25, displayA: 300, displayPeriodFactor: 6, rotOffset: 25, approx: true,
+              note: "遠くを回る赤色矮星ペア（ふたご座YY星）の主星。A・Bペア全体の重心の周りを回る階層軌道で表示しています（軌道は推定値、距離と周期は模式表示のため圧縮）。" },
+            { star: star("カストルCb（YY星B）", "M", "M0.5V（赤色矮星）", 0.59, 0.59, 0.06),
+              center: "comp:2", a: 0.02, e: 0.0, periodDays: 0.814, displayA: 20, displayPeriodFactor: 0.5, rotOffset: 50, approx: true,
+              note: "YY星の伴星（周期約0.81日の食連星）。Caの周りを回る階層軌道で表示しています（間隔は模式表示のため拡大）。" }
+          ],
+          desc: [
+            "ふたご座の双子の兄の頭にあたる星。望遠鏡ではA星とB星の二重星に見えますが、それぞれが分光連星で、さらに遠くに赤色矮星のペアYY星が回る、合計6つの星からなる6重星系の代表格です。",
+            "AとBは約467年周期で回り合い、2星の距離は約63〜137 AUのあいだで変化します。ビューアでは、A・Bそれぞれの分光伴星と、遠くを回る赤色矮星ペア（ふたご座YY星）まで、6星すべての階層軌道を模式表示しています（外側の軌道は推定値）。"
+          ]
+        },
+        {
+          id: "capella", name: "カペラ", constellation: "ぎょしゃ座", en: "Capella · ぎょしゃ座 α星（4重星）",
+          wiki: "https://ja.wikipedia.org/wiki/%E3%82%AB%E3%83%9A%E3%83%A9", wikiTitle: "カペラ",
+          distLy: 42.9, periodDays: 104.02, a: 0.74, e: 0.0, incl: 45,
+          multi: "4重星系（Aa・Abのペア＋赤色矮星ペア）", multiLabel: "4重星系",
+          stars: [
+            star("カペラAa", "G", "G8III（巨星）", 2.57, 11.98, 78),
+            star("カペラAb", "G", "G0III（巨星）", 2.48, 8.83, 72)
+          ],
+          companions: [
+            { star: star("カペラH系（赤色矮星ペア）", "M", "M型赤色矮星のペア", 1.00, 0.6, 0.02),
+              center: "bary", a: 10000, e: 0.30, periodDays: 300000 * 365.25, displayA: 3.2, displayPeriodFactor: 5, rotOffset: 40, approx: true,
+              note: "約1万AU離れて回る赤色矮星のペア（カペラH・L）を1つの星として表示。ペア全体の重心の周りを回る階層軌道です（軌道は推定値、距離と周期は模式表示のため圧縮）。" }
+          ],
+          desc: [
+            "冬の空で明るく輝く黄色い星。太陽の約12倍・9倍まで膨らんだ2つの黄色巨星が、わずか104日周期で円軌道を回り合う分光連星です。",
+            "このペアの遠く（約1万AU）には赤色矮星のペアも回っており、全体では4重星系です。ビューアではその外側のペアも階層軌道として模式表示しています（軌道は推定値）。"
+          ]
+        },
+        {
+          id: "porrima", name: "ポリマ", constellation: "おとめ座", en: "Porrima · おとめ座 γ星",
+          wiki: "https://ja.wikipedia.org/wiki/ポリマ", wikiTitle: "ポリマ",
+          distLy: 38, periodDays: 168.68 * 365.25, a: 43, e: 0.88, incl: 60,
+          stars: [
+            star("ポリマA", "F", "F0V", 1.56, 1.45, 5),
+            star("ポリマB", "F", "F0V", 1.56, 1.43, 4)
+          ],
+          desc: [
+            "そっくりな2つのF型星が回り合う連星で、離心率0.88という非常に細長い楕円軌道で知られます。近星点では約5 AUまで近づき、遠星点では約81 AUまで離れます。",
+            "軌道周期は約169年。地球から見た2星の間隔が大きく変わるため、時代によって望遠鏡で分離しやすい時期と、くっついて見える時期が繰り返します。"
+          ]
+        },
+        {
+          id: "eri40", name: "40エリダニ", constellation: "エリダヌス座", en: "40 Eridani · エリダヌス座（3重星）",
+          wiki: "https://ja.wikipedia.org/wiki/%E3%82%A8%E3%83%AA%E3%83%80%E3%83%8C%E3%82%B9%E5%BA%A740%E7%95%AA%E6%98%9F", wikiTitle: "エリダヌス座40番星",
+          distLy: 16.3, periodDays: 8000 * 365.25, a: 415, e: 0.40, incl: 55, approx: true,
+          multi: "3重星系（A＋B・Cのペア）", multiLabel: "3重星系",
+          stars: [
+            star("40エリダニA", "K", "K0.5V", 0.84, 0.81, 0.46),
+            star("40エリダニB", "WD", "DA4（白色矮星）", 0.57, 0.014, 0.013, "wd")
+          ],
+          companions: [
+            { star: star("40エリダニC", "M", "M4.5V（赤色矮星）", 0.20, 0.31, 0.007),
+              center: 1, a: 34, e: 0.40, periodDays: 230 * 365.25, displayA: 55, displayPeriodFactor: 0.8, rotOffset: 45, approx: true,
+              note: "白色矮星Bの周りを約230年周期で回る赤色矮星。Bの周りを回る階層軌道で表示しています（軌道は推定値）。" }
+          ],
+          desc: [
+            "K型の主星A、白色矮星B、赤色矮星Cからなる3重星系。Bは白色矮星として最初期に見つかったものの1つで、小望遠鏡でも見える白色矮星として知られます。",
+            "Bの周りはCが約230年周期で回り、そのペア全体がAの周りを回っています。ビューアではCがBの周りを回る階層軌道も模式表示しています（A・Bの周期・軌道は概算、Cの軌道は推定値）。"
+          ]
+        },
+        {
+          id: "acrux", name: "アクルックス", constellation: "みなみじゅうじ座", en: "Acrux · みなみじゅうじ座 α星（多重星）",
+          wiki: "https://ja.wikipedia.org/wiki/%E3%82%A2%E3%82%AF%E3%83%AB%E3%83%83%E3%82%AF%E3%82%B9", wikiTitle: "アクルックス",
+          distLy: 321, periodDays: 2000 * 365.25, a: 500, e: 0.30, incl: 55, approx: true,
+          multi: "多重星系（α¹自体が分光連星）", multiLabel: "多重星系",
+          stars: [
+            star("アクルックスα¹主星", "B", "B0.5IV", 17.8, 7.8, 25000),
+            star("アクルックスα²", "B", "B1V", 15.6, 5.6, 16000)
+          ],
+          companions: [
+            { star: star("アクルックスα¹伴星", "B", "B型主系列星", 8.0, 4.0, 6000),
+              center: 0, a: 1.3, e: 0.20, periodDays: 76.55, displayA: 65, displayPeriodFactor: 0.45, rotOffset: 40, approx: true,
+              note: "α¹の分光伴星（周期約76.6日）。主星の周りを回る階層軌道で表示しています（間隔は模式表示のため拡大、軌道は推定値）。" }
+          ],
+          desc: [
+            "南十字星（みなみじゅうじ座）で最も明るい1等星。大質量の青白いB型星同士の二重星で、小望遠鏡で2つに分かれて見えます。",
+            "α¹自体も分光連星のため、全体ではさらに多くの星を含む多重星系です。ビューアではα¹の分光伴星も階層軌道として模式表示しています（α¹・α²の周期・軌道は概算、伴星の軌道は推定値）。"
+          ]
+        },
+        {
+          id: "spica", name: "スピカ", constellation: "おとめ座", en: "Spica · おとめ座 α星（分光連星）",
+          wiki: "https://ja.wikipedia.org/wiki/%E3%82%B9%E3%83%94%E3%82%AB", wikiTitle: "スピカ",
+          distLy: 250, periodDays: 4.014, a: 0.12, e: 0.13, incl: 66,
+          stars: [
+            star("スピカA", "B", "B1III-IV", 11.43, 7.47, 20500),
+            star("スピカB", "B", "B2V", 7.21, 3.74, 2254)
+          ],
+          desc: [
+            "おとめ座の1等星で、春の夜空の目印になる青白い星。望遠鏡でも分かれて見えないほど近い分光連星で、2星はわずか約4日で回り合っています。",
+            "2星はとても近いため、互いの重力でラグビーボールのように引き伸ばし合っており、その形の変化が明るさのわずかな変動（回転楕円体変光）をもたらします。"
+          ]
+        },
+        {
+          id: "polaris", name: "ポラリス", constellation: "こぐま座", en: "Polaris · こぐま座 α星（3重星系）",
+          wiki: "https://ja.wikipedia.org/wiki/%E3%83%9D%E3%83%A9%E3%83%AA%E3%82%B9_(%E6%81%92%E6%98%9F)", wikiTitle: "ポラリス (恒星)",
+          distLy: 447, periodDays: 29.416 * 365.25, a: 17.7, e: 0.64, incl: 50,
+          multi: "3重星系（Aa・Abのペア＋B星）", multiLabel: "3重星系",
+          stars: [
+            star("ポラリスAa", "F", "F7Ib（黄色超巨星）", 5.13, 46.3, 1260),
+            star("ポラリスAb", "F", "F6V", 1.32, 1.04, 3.0)
+          ],
+          companions: [
+            { star: star("ポラリスB", "F", "F3V", 1.39, 1.39, 4.0),
+              center: "bary", a: 2400, e: 0.30, periodDays: 42000 * 365.25, displayA: 72, displayPeriodFactor: 6, rotOffset: 35, approx: true,
+              note: "約2,400 AU離れた第3の星。Aa・Abペア全体の重心の周りを回る階層軌道で表示しています（軌道は推定値、距離と周期は模式表示のため圧縮）。小望遠鏡で分離して見える伴星です。" }
+          ],
+          desc: [
+            "現在の北極星。天の北極から1°足らずのところにあり、北の空でほとんど動かない星として古くから道しるべに使われてきました。こぐま座のしっぽの先の星です。",
+            "肉眼では1つの星に見えますが、実際は3重星です。主星Aaは太陽の約46倍の半径を持つ黄色超巨星で、約3.97日周期で膨らんだり縮んだりする古典的セファイド変光星でもあります。そのすぐ近くをF型主系列星のAbが約29.4年周期・離心率0.64の楕円軌道で回り、さらに外側をB星が約2,400 AU離れて回っています（B星の軌道は推定値）。ビューアではB星の階層軌道も模式表示しています。",
+            "Aaの質量は、この軌道運動から直接測られました。セファイド変光星の質量が軌道から決まった最初の例です。"
+          ]
+        },
+        {
+          id: "sigmaori", name: "オリオン座σ星", constellation: "オリオン座", en: "Sigma Orionis · オリオン座 σ星（多重星）",
+          wiki: "http://ja.wikipedia.org/wiki/オリオン座シグマ星", wikiTitle: "オリオン座シグマ星",
+          distLy: 1150, periodDays: 159.9 * 365.25, a: 102, e: 0.05, incl: 25,
+          multi: "多重星系（Aa・Ab・B・C・D・E）", multiLabel: "多重星系",
+          stars: [
+            star("オリオン座σ星Aa", "O", "O9.5V", 18, 5.6, 41700),
+            star("オリオン座σ星B", "B", "B0.5V", 14, 5.0, 15800)
+          ],
+          companions: [
+            { star: star("オリオン座σ星Ab", "B", "B型主系列星", 13, 4.8, 18600),
+              center: 0, a: 1.68, e: 0.78, periodDays: 143.2, displayA: 17, displayPeriodFactor: 0.45, rotOffset: 30,
+              note: "Aaの分光伴星（周期約143日、離心率約0.78）。主星の周りを回る階層軌道で表示しています（間隔は模式表示のため拡大）。" },
+            { star: star("オリオン座σ星C", "A", "A型主系列星", 2.7, 2.05, 38.5),
+              center: "bary", a: 3900, e: 0.30, periodDays: 36000 * 365.25, displayA: 265, displayPeriodFactor: 5, rotOffset: 45, approx: true,
+              note: "約3,900 AU離れた星。ABペア全体の重心の周りを回る階層軌道で表示しています（軌道は推定値、距離と周期は模式表示のため圧縮）。" },
+            { star: star("オリオン座σ星D", "B", "B2V", 6.8, 4.47, 1000),
+              center: "bary", a: 4600, e: 0.30, periodDays: 46000 * 365.25, displayA: 325, displayPeriodFactor: 6, rotOffset: 80, approx: true,
+              note: "約4,600 AU離れた星。ABペア全体の重心の周りを回る階層軌道で表示しています（軌道は推定値、距離と周期は模式表示のため圧縮）。" },
+            { star: star("オリオン座σ星E", "B", "B2Vpe（ヘリウム過剰星）", 8.3, 4.2, 1500),
+              center: "bary", a: 15000, e: 0.30, periodDays: 270000 * 365.25, displayA: 440, displayPeriodFactor: 7, rotOffset: 115, approx: true,
+              note: "約15,000 AU離れた星で、それ自体が連星のヘリウム過剰星。ABペア全体の重心の周りを回る階層軌道で表示しています（軌道は推定値、距離と周期は模式表示のため圧縮）。" }
+          ],
+          desc: [
+            "オリオンの三つ星の東端アルニタクのすぐ南にある4等星で、若い散開星団シグマ・オリオニス星団の中心にあります。年齢はわずか数百万年。その強い紫外線は、近くの馬頭星雲を照らす光源の1つになっています。",
+            "中心のA星とB星は、O型とB型の大質量星のペアで、約90〜100 AU離れて約160年周期で回り合います（ここではA・Bのペアを主ペアとして表示）。さらにA星自体が、周期約143日・離心率約0.78の分光連星Aa・Abです。",
+            "周囲にはC星（約3,900 AU）、D星（約4,600 AU）、E星系（約15,000 AU）が控え、全体では6つ以上の星からなる多重星系です。C・D・Eの結びつきは弱く、将来星系から離脱する可能性も指摘されています。ビューアでは全ての星の階層軌道を模式表示しています（C・D・Eの軌道は推定値）。"
+          ]
+        },
+        {
+          id: "tyc7188", name: "TYC 7188-1606-1", en: "TYC 7188-1606-1 · Gaia DR4で見つかった七重連星候補",
+          distLy: 185, periodDays: 17.4343, a: 0.12, e: 0.30, incl: 29,
+          multi: "七重連星候補（内側は三重星＋外側にペア）", multiLabel: "七重候補",
+          stars: [
+            star("Aa星", "K", "K型（推定）", 0.45, 0.45, 0.08),
+            star("Ab星", "K", "K型（推定）", 0.41, 0.42, 0.06)
+          ],
+          companions: [
+            { star: star("B星（外側の第3星）", "K", "K型（推定）", 0.40, 0.40, 0.05),
+              center: "bary", a: 1.3, e: 0.44, periodDays: 504.82, displayA: 0.5, displayPeriodFactor: 3, rotOffset: 40,
+              note: "内側ペアの周りを周期504.82日・離心率0.44で回る第3の星。Gaia DR4の位置測定による二重軌道解の外側の軌道で、軌道傾斜は23.0°。ビューアでは間隔を圧縮して表示しています。" },
+            { star: star("C星", "M", "M型赤色矮星（推定）", 0.35, 0.35, 0.012),
+              center: "bary", a: 110, e: 0.30, periodDays: 900 * 365.25, displayA: 1.9, displayPeriodFactor: 10, rotOffset: 75, approx: true,
+              note: "写真で暗い方の光点。明るい三重系から約1.9秒角（投影で約110 AU）離れています。周期はケプラーの第3法則からの推定値で、距離と周期は模式表示のため圧縮しています。" },
+            { star: star("D星（Cの伴星・候補）", "M", "M型赤色矮星（推定）", 0.25, 0.25, 0.005),
+              center: "comp:1", a: 3, e: 0.30, periodDays: 10 * 365.25, displayA: 0.45, displayPeriodFactor: 0.6, rotOffset: 55, approx: true,
+              note: "C星の動きにはジャーク（加速度の変化）付きの解が付いており、中に分解できない伴星がいるサインです。軌道は模式表示の推定値です。" }
+          ],
+          desc: [
+            "Gaia DR4の公開直後、研究者の Pavel Rabtsevich 氏が「Gaiaでは三重連星らしく見える星」を調べ直して見出した七重連星の候補です。距離は年周視差17.67masから約57パーセク（約185光年）。UKシュミット望遠鏡の写真では光の点は2つしか見えません（明るい方が内側の系、暗い方がC・D、離角は約1.9秒角＝投影で約110 AU）。",
+            "明るい方の光点には、Gaia公式の軌道解が2種類も付いています。分光連星（SB2）としての解は周期17.4343日・離心率0.298・視線速度の振幅 K1=18.3 km/s、K2=20.5 km/s（質量比は約0.90）。さらに位置測定の二重軌道解では、この内側ペアの周りをもう1個の星が周期504.82日・離心率0.44・軌道傾斜23.0°で回っています。つまり明るい光点だけで三重連星です。暗い方の光点（C星）にもジャーク付きの解があり、中に伴星がいるサインがあります。",
+            "公式データで裏付けられるのは「三重星＋外側のペア」で5個前後までで、7個というのは投稿者の候補段階の主張です。ビューアでは、主ペアに17.43日の内側連星（軌道傾斜28.8°の解を採用）、その外側に505日の第3星、さらに約110 AU離れたC・Dペアまでを階層軌道で模式表示しています。内側ペアの軌道長半径と質量は軌道解からの推定値で、内側ペアはとても近接しているため、ズームを上げると分離して見えます。"
+          ]
+        },
+        {
+          id: "tic382376334", name: "TIC 382376334", en: "TIC 382376334 · 赤色矮星の四重連星候補（Gaia DR4）",
+          distLy: 143, periodDays: 3000 * 365.25, a: 220, e: 0.30, incl: 55, approx: true,
+          multi: "四重連星候補（2＋2の階層構造）", multiLabel: "四重候補",
+          stars: [
+            star("A星", "M", "M型赤色矮星", 0.30, 0.30, 0.010),
+            star("B星", "M", "M型赤色矮星", 0.30, 0.30, 0.010)
+          ],
+          companions: [
+            { star: star("Aの伴星（未分解）", "M", "M型赤色矮星", 0.25, 0.26, 0.006),
+              center: 0, a: 0.1, e: 0.20, periodDays: 30, displayA: 26, displayPeriodFactor: 0.35, rotOffset: 30, approx: true,
+              note: "写真ではA星と重なって見えない近接伴星。軌道は模式表示の推定値です。" },
+            { star: star("Bの伴星（未分解）", "M", "M型赤色矮星", 0.25, 0.26, 0.006),
+              center: 1, a: 0.1, e: 0.20, periodDays: 45, displayA: 22, displayPeriodFactor: 0.5, rotOffset: 65, approx: true,
+              note: "写真ではB星と重なって見えない近接伴星。B星のRUWEは3.04と高く、単独星では位置が合わない＝伴星がいる強いサインです。軌道は模式表示の推定値です。" },
+            { star: star("C星", "M", "M型赤色矮星", 0.22, 0.24, 0.004),
+              center: "bary", a: 330, e: 0.30, periodDays: 5000 * 365.25, displayA: 520, displayPeriodFactor: 6, rotOffset: 20, approx: true,
+              note: "Gaiaで見つかった3つ目の光点（G等級14.72）。RUWEが5.17と非常に高く、この星自体にも未分解の伴星がいる可能性があります。軌道は推定値で、距離と周期は模式表示のため圧縮しています。" }
+          ],
+          desc: [
+            "太陽の近くの赤色矮星1,120系を調べたところ、4個以上の星を持つ系は3つしかなかった——その1つとして Pavel Rabtsevich 氏が紹介した四重連星の候補です。距離は年周視差22.74masから約44パーセク（約143光年）。2012年の写真では光の点は2つ（AとB）しか見えません。",
+            "Gaia DR4では、視差がほぼ同じ（約22.7mas）星が3つあり、離角は約5秒角（投影で約220 AU）。うち2つはRUWE（単独星として位置が合わない度合い）が3.04と5.17もあり、中に分解できない伴星が隠れている強いサインです。投稿者は、AもBもそれぞれ近接した連星で、2個＋2個＝4個の赤色矮星が互いに回る階層型の四重連星と解釈しています。",
+            "この系にはGaia公式の軌道解（周期・離心率など）は付いていません。ビューアの軌道は、離角と質量からの推定による模式表示です（主ペアの周期約3,000年も概算）。赤色矮星は宇宙で最も多い星ですが、近傍で4重以上の系はこれほど珍しい、というのがポイントです。"
+          ]
+        }
+      ];
+
+      /* ================= state ================= */
+      var state = {
+        sys: SYSTEMS[0],
+        playing: true,
+        tDays: 0,
+        incl: 50, rot: 20, zoom: 1,
+        showOrbit: true, showTrail: true, showBary: true, showLabel: true, showRoche: false, showWarp: true, focusPlanet: false,
+        focusT: 0, focusTarget: 0, /* camera animation progress toward the planet approach view (0 = whole system, 1 = approached) */
+        custom: { a: 10, e: 0.30, m1: 1.0, m2: 0.8, sp1: "G", sp2: "K" }
+      };
+      var customSys = null;
+
+      function buildCustom() {
+        var c = state.custom;
+        var periodYr = Math.sqrt(Math.pow(c.a, 3) / (c.m1 + c.m2));
+        function mkStar(name, spKey, mass) {
+          var radius, lum, temp = SP[spKey].temp;
+          if (spKey === "WD") { radius = 0.01; lum = 0.01; }
+          else { radius = Math.pow(mass, 0.8); lum = Math.pow(mass, 3.5); }
+          return { name: name, sp: spKey, spLabel: SP[spKey].label, mass: mass, radius: radius, lum: lum, kind: spKey === "WD" ? "wd" : "star" };
+        }
+        customSys = {
+          id: "custom", name: "カスタム連星", en: "Custom binary",
+          distLy: 10, periodDays: periodYr * 365.25, a: c.a, e: c.e, incl: state.incl,
+          stars: [mkStar("主星A", c.sp1, c.m1), mkStar("伴星B", c.sp2, c.m2)],
+          desc: ["質量・軌道長半径・離心率・スペクトル型を自由に変えられる実験用モードです。周期はケプラーの第3法則 P² = a³/(M₁+M₂) から計算しています。質量比を変えると共通重心の位置が動き、重い星ほど重心の近くを小さく回ることが分かります。"],
+          custom: true
+        };
+        return customSys;
+      }
+
+      /* ================= DOM ================= */
+      function $(id) { return document.getElementById(id); }
+      var sky = $("sky"), sctx = sky.getContext("2d");
+      var DPR = Math.min(window.devicePixelRatio || 1, 3);
+
+      function fitCanvas(cv) {
+        var r = cv.getBoundingClientRect();
+        cv.width = Math.max(300, Math.round(r.width * DPR));
+        cv.height = Math.round(r.width * (r.width <= 560 ? 1 : 0.75) * DPR);
+      }
+
+      /* background stars (fixed pseudo-random) */
+      var bgStars = [];
+      (function () {
+        var seed = 42;
+        function rnd() { seed = (seed * 1664525 + 1013904223) >>> 0; return seed / 4294967296; }
+        for (var i = 0; i < 220; i++) bgStars.push({ x: rnd(), y: rnd(), r: rnd() * 1.1 + 0.3, a: 0.25 + rnd() * 0.6 });
+      })();
+
+      /* ================= physics ================= */
+      function solveKepler(M, e) {
+        var E = e < 0.8 ? M : Math.PI;
+        for (var i = 0; i < 12; i++) {
+          var dE = (E - e * Math.sin(E) - M) / (1 - e * Math.cos(E));
+          E -= dE;
+          if (Math.abs(dE) < 1e-9) break;
+        }
+        return E;
+      }
+      /* positions in orbital plane, AU, origin = barycenter. Returns [{x,y},{x,y}] */
+      function positions(sys, tDays) {
+        var P = sys.periodDays, e = sys.e, a = sys.a;
+        var M1 = sys.stars[0].mass, M2 = sys.stars[1].mass, Mt = M1 + M2;
+        var phase = ((tDays / P) % 1 + 1) % 1;
+        var M = phase * Math.PI * 2;
+        var E = solveKepler(M, e);
+        var cosNu = (Math.cos(E) - e) / (1 - e * Math.cos(E));
+        var sinNu = (Math.sqrt(1 - e * e) * Math.sin(E)) / (1 - e * Math.cos(E));
+        var r = a * (1 - e * Math.cos(E));
+        var x = r * cosNu, y = r * sinNu;
+        var f1 = M2 / Mt, f2 = M1 / Mt;
+        return {
+          p1: { x: -x * f1, y: -y * f1 },
+          p2: { x: x * f2, y: y * f2 },
+          sep: r, phase: phase
+        };
+      }
+      /* project orbital-plane point to screen-ish coords: returns {x, y, z} in AU (z toward viewer) */
+      function project(p, inclDeg, rotDeg) {
+        var ir = inclDeg * Math.PI / 180, rr = rotDeg * Math.PI / 180;
+        var xr = p.x * Math.cos(rr) - p.y * Math.sin(rr);
+        var yr = p.x * Math.sin(rr) + p.y * Math.cos(rr);
+        return { x: xr, y: yr * Math.cos(ir), z: yr * Math.sin(ir) };
+      }
+      function orbitPoints(sys, idx, inclDeg, rotDeg) {
+        var M1 = sys.stars[0].mass, M2 = sys.stars[1].mass, Mt = M1 + M2;
+        var ai = sys.a * (idx === 0 ? M2 / Mt : M1 / Mt);
+        var pts = [];
+        for (var k = 0; k <= 90; k++) {
+          var E = k / 90 * Math.PI * 2;
+          var x = ai * (Math.cos(E) - sys.e), y = ai * Math.sqrt(1 - sys.e * sys.e) * Math.sin(E);
+          if (idx === 0) { x = -x; y = -y; }
+          pts.push(project({ x: x, y: y }, inclDeg, rotDeg));
+        }
+        return pts;
+      }
+      var RSUN_AU = 0.00465047;
+
+      /* ---- effective potential (Roche) heatmap, cached per mass ratio ----
+         Dimensionless rotating-frame potential with separation = 1, total mass = 1:
+           Phi(u,v) = -m1/r1 - m2/r2 - (u^2+v^2)/2
+         Rendered once into an offscreen canvas (inferno-style bands + contour
+         lines, L1 critical surface highlighted), then drawn each frame with an
+         affine transform that maps the orbital plane onto the screen. */
+      var POT_N = 320, POT_E = 2.1;
+      var potCache = { key: "", canvas: null };
+      var INFERNO = [
+        [0.00, 0, 0, 4], [0.12, 28, 10, 66], [0.24, 64, 12, 96], [0.36, 108, 21, 110],
+        [0.48, 155, 38, 99], [0.58, 196, 55, 84], [0.68, 227, 89, 51], [0.78, 246, 132, 16],
+        [0.88, 249, 182, 57], [0.95, 248, 224, 117], [1.00, 252, 255, 164]
+      ];
+      function inferno(t) {
+        for (var i = 1; i < INFERNO.length; i++) {
+          if (t <= INFERNO[i][0]) {
+            var a = INFERNO[i - 1], b = INFERNO[i], f = (t - a[0]) / (b[0] - a[0]);
+            return [Math.round(a[1] + (b[1] - a[1]) * f), Math.round(a[2] + (b[2] - a[2]) * f), Math.round(a[3] + (b[3] - a[3]) * f)];
+          }
+        }
+        var last = INFERNO[INFERNO.length - 1];
+        return [last[1], last[2], last[3]];
+      }
+      var MS_TABLE = [
+        [], [["L", "B"]], [["R", "B"]], [["L", "R"]], [["T", "R"]],
+        [["T", "R"], ["L", "B"]], [["T", "B"]], [["T", "L"]], [["T", "L"]], [["T", "B"]],
+        [["T", "L"], ["R", "B"]], [["T", "R"]], [["L", "R"]], [["R", "B"]], [["L", "B"]], []
+      ];
+      function buildPotential(sys) {
+        var M1 = sys.stars[0].mass, M2 = sys.stars[1].mass, Mt = M1 + M2;
+        var m1 = M1 / Mt, m2 = M2 / Mt;
+        var u1 = -m2, u2 = m1; /* star positions on the u axis, in units of the separation */
+        var N = POT_N, E = POT_E, h = 2 * E / N;
+        var F = new Float32Array(N * N);
+        function phi(u, v) {
+          var a1 = u - u1, a2 = u - u2;
+          var d1 = Math.sqrt(a1 * a1 + v * v), d2 = Math.sqrt(a2 * a2 + v * v);
+          return -m1 / Math.max(d1, 1e-4) - m2 / Math.max(d2, 1e-4) - 0.5 * (u * u + v * v);
+        }
+        var cv = document.createElement("canvas");
+        cv.width = N; cv.height = N;
+        var octx = cv.getContext("2d");
+        var img = octx.createImageData(N, N);
+        var VMIN = -4.1, VMAX = -1.25;
+        for (var j = 0; j < N; j++) {
+          var v = E - (j + 0.5) * h;
+          for (var i = 0; i < N; i++) {
+            var u = -E + (i + 0.5) * h;
+            var p = phi(u, v);
+            F[j * N + i] = p;
+            var t = (p - VMIN) / (VMAX - VMIN);
+            if (t < 0) t = 0; if (t > 1) t = 1;
+            t = Math.floor(t * 22) / 22; /* discrete bands, like a filled contour plot */
+            var col = inferno(t);
+            var r = Math.sqrt(u * u + v * v);
+            var al = r <= 1.92 ? 235 : r >= 2.12 ? 0 : Math.round(235 * (1 - (r - 1.92) / 0.2));
+            var o = (j * N + i) * 4;
+            img.data[o] = col[0]; img.data[o + 1] = col[1]; img.data[o + 2] = col[2]; img.data[o + 3] = al;
+          }
+        }
+        octx.putImageData(img, 0, 0);
+        /* L1 point: root of dPhi/du on the axis between the two stars */
+        function g(u) {
+          var a1 = u - u1, a2 = u - u2;
+          return m1 * a1 / Math.pow(Math.abs(a1), 3) + m2 * a2 / Math.pow(Math.abs(a2), 3) - u;
+        }
+        var lo = u1 + 1e-6, hi = u2 - 1e-6;
+        for (var it = 0; it < 60; it++) {
+          var mid = (lo + hi) / 2;
+          if (g(mid) > 0) lo = mid; else hi = mid;
+        }
+        var phiL1 = phi((lo + hi) / 2, 0);
+        /* contour lines by marching squares over the potential grid */
+        function trace(level, style, width) {
+          octx.strokeStyle = style; octx.lineWidth = width;
+          octx.beginPath();
+          for (var j = 0; j < N - 1; j++) {
+            for (var i = 0; i < N - 1; i++) {
+              var f0 = F[j * N + i], f1 = F[j * N + i + 1], f2 = F[(j + 1) * N + i + 1], f3 = F[(j + 1) * N + i];
+              var c = (f0 > level ? 8 : 0) | (f1 > level ? 4 : 0) | (f2 > level ? 2 : 0) | (f3 > level ? 1 : 0);
+              if (c === 0 || c === 15) continue;
+              var segs = MS_TABLE[c];
+              if (!segs.length) continue;
+              function itp(fa, fb) { var d = fb - fa; return d === 0 ? 0.5 : (level - fa) / d; }
+              var EP = {
+                T: [i + 0.5 + itp(f0, f1), j + 0.5],
+                R: [i + 1.5, j + 0.5 + itp(f1, f2)],
+                B: [i + 0.5 + itp(f3, f2), j + 1.5],
+                L: [i + 0.5, j + 0.5 + itp(f0, f3)]
+              };
+              for (var si = 0; si < segs.length; si++) {
+                var A = EP[segs[si][0]], Bp = EP[segs[si][1]];
+                octx.moveTo(A[0], A[1]); octx.lineTo(Bp[0], Bp[1]);
+              }
+            }
+          }
+          octx.stroke();
+        }
+        var levels = [-3.9, -3.6, -3.3, -3.05, -2.8, -2.55, -2.3, -2.05, -1.8, -1.55, -1.32];
+        for (var li = 0; li < levels.length; li++) {
+          if (Math.abs(levels[li] - phiL1) > 0.06) trace(levels[li], "rgba(18,2,28,0.30)", 1.7);
+        }
+        trace(phiL1, "rgba(255,255,255,0.92)", 3.0); /* the figure-8 Roche lobe */
+        return cv;
+      }
+
+      /* ================= rendering ================= */
+      var trails = [];
+      var planetTrails = [];
+
+      function hexRgb(hex) {
+        return [parseInt(hex.slice(1, 3), 16), parseInt(hex.slice(3, 5), 16), parseInt(hex.slice(5, 7), 16)];
+      }
+      function drawStar(ctx, x, y, rPx, spKey, kind) {
+        var col = SP[spKey].color, rgb = hexRgb(col);
+        if (kind === "bh") {
+          ctx.save();
+          ctx.translate(x, y);
+          ctx.rotate(-0.35);
+          var grd = ctx.createRadialGradient(0, 0, rPx * 0.8, 0, 0, rPx * 3.4);
+          grd.addColorStop(0, "rgba(255,170,60,0)");
+          grd.addColorStop(0.55, "rgba(255,170,60,0.55)");
+          grd.addColorStop(0.75, "rgba(255,120,40,0.25)");
+          grd.addColorStop(1, "rgba(255,120,40,0)");
+          ctx.fillStyle = grd;
+          ctx.beginPath(); ctx.ellipse(0, 0, rPx * 3.4, rPx * 1.15, 0, 0, Math.PI * 2); ctx.fill();
+          ctx.restore();
+          ctx.fillStyle = "#000";
+          ctx.beginPath(); ctx.arc(x, y, rPx, 0, Math.PI * 2); ctx.fill();
+          ctx.strokeStyle = "rgba(255,200,120,0.9)"; ctx.lineWidth = 1.6;
+          ctx.beginPath(); ctx.arc(x, y, rPx + 1, 0, Math.PI * 2); ctx.stroke();
+          return;
+        }
+        var glow = ctx.createRadialGradient(x, y, 0, x, y, rPx * 4.2);
+        glow.addColorStop(0, "rgba(" + rgb[0] + "," + rgb[1] + "," + rgb[2] + ",0.85)");
+        glow.addColorStop(0.25, "rgba(" + rgb[0] + "," + rgb[1] + "," + rgb[2] + ",0.28)");
+        glow.addColorStop(1, "rgba(" + rgb[0] + "," + rgb[1] + "," + rgb[2] + ",0)");
+        ctx.fillStyle = glow;
+        ctx.beginPath(); ctx.arc(x, y, rPx * 4.2, 0, Math.PI * 2); ctx.fill();
+        var core = ctx.createRadialGradient(x - rPx * 0.3, y - rPx * 0.3, 0, x, y, rPx);
+        core.addColorStop(0, "#ffffff");
+        core.addColorStop(0.55, col);
+        core.addColorStop(1, col);
+        ctx.fillStyle = core;
+        ctx.beginPath(); ctx.arc(x, y, rPx, 0, Math.PI * 2); ctx.fill();
+      }
+
+      function fmtDays(d) {
+        if (d < 2) return d.toFixed(2) + " 日";
+        if (d < 900) return Math.round(d) + " 日";
+        var y = d / 365.25;
+        if (y < 100) return y.toFixed(1) + " 年";
+        return Math.round(y).toLocaleString("ja-JP") + " 年";
+      }
+      function fmtNum(x, digits) {
+        return x.toLocaleString("ja-JP", { maximumFractionDigits: digits, minimumFractionDigits: digits });
+      }
+
+      var lastFrame = { sepAU: 0, sepArc: 0, phase: 0 };
+
+      /* ---- hierarchical (multi-star) helpers ---- */
+      var COMP_COLORS = ["#d8b46a", "#9fd0a8", "#d89fc0", "#a8e0d8", "#e0b48a", "#b0a8e0", "#e08a8a"];
+      function compRel(sys, comp, tDays) {
+        var Pd = comp.displayPeriodDays || (comp.displayPeriodFactor ? sys.periodDays * comp.displayPeriodFactor : comp.periodDays);
+        var e = comp.e || 0, aD = comp.displayA || comp.a;
+        var phase = (((tDays / Pd) % 1) + 1) % 1 + (comp.phase0 || 0);
+        var M = phase * Math.PI * 2, E = solveKepler(M, e);
+        var cosNu = (Math.cos(E) - e) / (1 - e * Math.cos(E));
+        var sinNu = (Math.sqrt(1 - e * e) * Math.sin(E)) / (1 - e * Math.cos(E));
+        var r = aD * (1 - e * Math.cos(E));
+        return { x: r * cosNu, y: r * sinNu };
+      }
+      function compEllipse(sys, comp) {
+        var e = comp.e || 0, aD = comp.displayA || comp.a, pts = [];
+        for (var k = 0; k <= 60; k++) {
+          var E = k / 60 * Math.PI * 2;
+          pts.push({ x: aD * (Math.cos(E) - e), y: aD * Math.sqrt(1 - e * e) * Math.sin(E) });
+        }
+        return pts;
+      }
+      /* ---- planet helpers: same schematic treatment as companions
+         (displayA / displayPeriodDays are the on-screen orbit size and pace) ---- */
+      function planetRel(pl, tDays) {
+        var Pd = pl.displayPeriodDays || pl.periodDays;
+        var e = pl.e || 0, aD = pl.displayA || pl.a;
+        var phase = (((tDays / Pd) % 1) + 1) % 1 + (pl.phase0 || 0);
+        var M = phase * Math.PI * 2, E = solveKepler(M, e);
+        var cosNu = (Math.cos(E) - e) / (1 - e * Math.cos(E));
+        var sinNu = (Math.sqrt(1 - e * e) * Math.sin(E)) / (1 - e * Math.cos(E));
+        var r = aD * (1 - e * Math.cos(E));
+        return { x: r * cosNu, y: r * sinNu };
+      }
+      function planetEllipse(pl) {
+        var e = pl.e || 0, aD = pl.displayA || pl.a, pts = [];
+        for (var k = 0; k <= 60; k++) {
+          var E = k / 60 * Math.PI * 2;
+          pts.push({ x: aD * (Math.cos(E) - e), y: aD * Math.sqrt(1 - e * e) * Math.sin(E) });
+        }
+        return pts;
+      }
+      function computeBodies(sys, tDays) {
+        var pos = positions(sys, tDays);
+        var bodies = [
+          { star: sys.stars[0], p: { x: pos.p1.x, y: pos.p1.y }, comp: null, centerPos: null },
+          { star: sys.stars[1], p: { x: pos.p2.x, y: pos.p2.y }, comp: null, centerPos: null }
+        ];
+        var comps = sys.companions || [];
+        comps.forEach(function (comp) {
+          var rel = compRel(sys, comp, tDays), centerPos, f, parent = null;
+          if (comp.center === "bary" || comp.center === undefined) {
+            var Minner = sys.stars[0].mass + sys.stars[1].mass;
+            f = Minner / (Minner + comp.star.mass);
+            centerPos = { x: 0, y: 0 };
+          } else if (typeof comp.center === "number") {
+            parent = bodies[comp.center];
+            f = parent.star.mass / (parent.star.mass + comp.star.mass);
+            centerPos = { x: parent.p.x, y: parent.p.y };
+          } else {
+            parent = bodies[2 + parseInt(comp.center.slice(5), 10)];
+            f = parent.star.mass / (parent.star.mass + comp.star.mass);
+            centerPos = { x: parent.p.x, y: parent.p.y };
+          }
+          bodies.push({ star: comp.star, p: { x: centerPos.x + rel.x * f, y: centerPos.y + rel.y * f }, comp: comp, centerPos: centerPos, parentBody: parent });
+        });
+        return { bodies: bodies, main: pos };
+      }
+      function bodyProject(body, incl, rot) {
+        if (!body.comp) return project(body.p, incl, rot);
+        var cPr = project(body.centerPos, incl, rot);
+        var oPr = project({ x: body.p.x - body.centerPos.x, y: body.p.y - body.centerPos.y }, incl + (body.comp.inclTilt || 0), rot + (body.comp.rotOffset || 0));
+        return { x: cPr.x + oPr.x, y: cPr.y + oPr.y, z: cPr.z + oPr.z };
+      }
+      function bodyColor(idx) {
+        if (idx === 0) return "#f0cd7e";
+        if (idx === 1) return "#a9cbf0";
+        return COMP_COLORS[(idx - 2) % COMP_COLORS.length];
+      }
+
+      function draw(now) {
+        var sys = state.sys;
+        var W = sky.width, H = sky.height;
+        var ctx = sctx;
+        ctx.clearRect(0, 0, W, H);
+        /* background */
+        ctx.fillStyle = "#05070d"; ctx.fillRect(0, 0, W, H);
+        ctx.fillStyle = "#fff";
+        for (var i = 0; i < bgStars.length; i++) {
+          var s = bgStars[i];
+          ctx.globalAlpha = s.a;
+          ctx.beginPath(); ctx.arc(s.x * W, s.y * H, s.r * DPR, 0, Math.PI * 2); ctx.fill();
+        }
+        ctx.globalAlpha = 1;
+
+        var cb = computeBodies(sys, state.tDays);
+        var bodies = cb.bodies, pos = cb.main;
+        var pr1 = bodyProject(bodies[0], state.incl, state.rot);
+        var pr2 = bodyProject(bodies[1], state.incl, state.rot);
+
+        /* scale: fit the widest barycentric orbit (main pair or outer companion) */
+        var fitAU = sys.a * (1 + sys.e);
+        (sys.companions || []).forEach(function (c) {
+          if (c.center === "bary" || c.center === undefined) {
+            var da = (c.displayA || c.a) * (1 + (c.e || 0));
+            if (da > fitAU) fitAU = da;
+          }
+        });
+        (sys.planets || []).forEach(function (pl) {
+          if (pl.host === "bary") {
+            var pa0 = (pl.displayA || pl.a) * (1 + (pl.e || 0));
+            if (pa0 > fitAU) fitAU = pa0;
+          }
+        });
+        var prs = bodies.map(function (b) { return bodyProject(b, state.incl, state.rot); });
+        /* 「惑星に接近」: center the view on the planets' host and fit their orbits.
+           cx/cy stay the barycenter's screen position; the host lands on center.
+           The camera glides: scale (log-interpolated) and center are blended by
+           the eased animation progress state.focusT, so pressing the button
+           zooms in / out smoothly instead of jumping. */
+        var focusPl = (sys.planets && sys.planets.length) ? sys.planets[0] : null;
+        var ft = state.focusT * state.focusT * (3 - 2 * state.focusT); /* smoothstep easing */
+        var scale = (Math.min(W, H) * 0.44 * state.zoom) / fitAU; /* px per display AU */
+        var cx = W / 2, cy = H / 2;
+        if (focusPl && ft > 0) {
+          var fitP = 0;
+          sys.planets.forEach(function (pl) {
+            if (pl.host === focusPl.host) {
+              var pa = (pl.displayA || pl.a) * (1 + (pl.e || 0));
+              if (pa > fitP) fitP = pa;
+            }
+          });
+          var scaleBase = scale;
+          var scaleF = (Math.min(W, H) * 0.40 * state.zoom) / Math.max(fitP, 1e-6);
+          var hp = focusPl.host === "bary" ? { x: 0, y: 0 } : prs[focusPl.host];
+          scale = Math.exp(Math.log(scaleBase) + (Math.log(scaleF) - Math.log(scaleBase)) * ft);
+          /* Keep the host star on screen for the whole glide: interpolate its
+             screen position (unfocused position -> screen center) directly,
+             and derive cx/cy from that. Interpolating cx/cy toward their
+             final values instead would multiply the host's offset by the
+             final scale mid-glide and throw the star (and its planets) far
+             off screen until the camera settles. */
+          var hostX = (W / 2 + hp.x * scaleBase) * (1 - ft) + (W / 2) * ft;
+          var hostY = (H / 2 - hp.y * scaleBase) * (1 - ft) + (H / 2) * ft;
+          cx = hostX - hp.x * scale;
+          cy = hostY + hp.y * scale;
+        }
+        function toPx(pr) { return { x: cx + pr.x * scale, y: cy - pr.y * scale, z: pr.z }; }
+        var screen = prs.map(toPx);
+        var s1 = screen[0], s2 = screen[1];
+        function centerScreen(comp) {
+          if (comp.center === "bary" || comp.center === undefined) return { x: cx, y: cy };
+          if (typeof comp.center === "number") return screen[comp.center];
+          return screen[2 + parseInt(comp.center.slice(5), 10)];
+        }
+        /* planet screen positions: host's drawn position + projected orbital offset */
+        var planetScr = (sys.planets || []).map(function (pl) {
+          var hostScr = pl.host === "bary" ? { x: cx, y: cy } : screen[pl.host];
+          var rel = planetRel(pl, state.tDays);
+          var oPr = project(rel, state.incl + (pl.inclTilt || 0), state.rot + (pl.rotOffset || 0));
+          return { x: hostScr.x + oPr.x * scale, y: hostScr.y - oPr.y * scale, host: hostScr };
+        });
+        /* while the camera is gliding, drop the trails so they don't smear across the zoom */
+        if (state.focusT !== state.focusTarget) { trails = []; planetTrails = []; }
+        while (trails.length < bodies.length) trails.push([]);
+
+        /* scale bar: choose a nice AU length */
+        var candidates = [0.01, 0.02, 0.05, 0.1, 0.2, 0.5, 1, 2, 5, 10, 20, 50, 100, 200, 500, 1000, 2000];
+        var barAU = candidates[0];
+        for (var ci = 0; ci < candidates.length; ci++) { if (candidates[ci] * scale <= W * 0.22) barAU = candidates[ci]; }
+        $("scaleBar").style.width = Math.round(barAU * scale / DPR) + "px";
+        $("scaleTxt").textContent = barAU >= 1 ? barAU + " AU" : barAU + " AU";
+
+        /* warped background grid ("場の歪み" toggle): a sheet parallel to the
+           orbital plane, floating below it, that sags under each star in
+           proportion to its mass (heaviest body in the system = deepest well).
+           The sheet follows the same incl/rot projection as the orbits, so
+           dragging the view tips the wells with the system; the sag is also
+           shaded brighter so it stays readable when nearly face-on. */
+        if (state.showWarp) {
+          var wN = 48, wExt = fitAU * 1.45;
+          var wGap = fitAU * 0.16, wAmp = fitAU * 0.20, wSoft = fitAU * 0.13;
+          var wMRef = 0;
+          bodies.forEach(function (b) { if (b.star.mass > wMRef) wMRef = b.star.mass; });
+          if (wMRef <= 0) wMRef = 1;
+          var wIr = state.incl * Math.PI / 180, wRr = state.rot * Math.PI / 180;
+          var wCosR = Math.cos(wRr), wSinR = Math.sin(wRr), wCosI = Math.cos(wIr), wSinI = Math.sin(wIr);
+          var wW = wN + 1, wVerts = new Array(wW * wW), wDepth = new Float32Array(wW * wW);
+          for (var wGj = 0; wGj < wW; wGj++) {
+            for (var wGi = 0; wGi < wW; wGi++) {
+              var wGx = -wExt + 2 * wExt * wGi / wN;
+              var wGy = -wExt + 2 * wExt * wGj / wN;
+              var wDep = 0;
+              for (var wBi = 0; wBi < bodies.length; wBi++) {
+                var wDx = wGx - bodies[wBi].p.x, wDy = wGy - bodies[wBi].p.y;
+                wDep += (bodies[wBi].star.mass / wMRef) * wSoft / Math.sqrt(wDx * wDx + wDy * wDy + wSoft * wSoft);
+              }
+              var wH = wGap + wAmp * wDep;
+              var wXr = wGx * wCosR - wGy * wSinR;
+              var wYr = wGx * wSinR + wGy * wCosR;
+              var wIdx = wGj * wW + wGi;
+              wVerts[wIdx] = { x: cx + wXr * scale, y: cy - (wYr * wCosI - wH * wSinI) * scale };
+              wDepth[wIdx] = wDep > 1 ? 1 : wDep;
+            }
+          }
+          var wStyles = [
+            "rgba(104,124,158,0.14)", "rgba(110,132,170,0.20)", "rgba(120,146,188,0.28)",
+            "rgba(134,164,208,0.36)", "rgba(150,182,226,0.45)", "rgba(170,202,244,0.55)"
+          ];
+          ctx.lineWidth = 1 * DPR;
+          for (var wB = 0; wB < wStyles.length; wB++) {
+            ctx.beginPath();
+            for (var wSj = 0; wSj < wW; wSj++) {
+              for (var wSi = 0; wSi < wW; wSi++) {
+                var wI0 = wSj * wW + wSi;
+                if (wSi < wN) {
+                  var wI1 = wI0 + 1;
+                  if (Math.min(5, Math.floor((wDepth[wI0] + wDepth[wI1]) * 3)) === wB) {
+                    ctx.moveTo(wVerts[wI0].x, wVerts[wI0].y); ctx.lineTo(wVerts[wI1].x, wVerts[wI1].y);
+                  }
+                }
+                if (wSj < wN) {
+                  var wI2 = wI0 + wW;
+                  if (Math.min(5, Math.floor((wDepth[wI0] + wDepth[wI2]) * 3)) === wB) {
+                    ctx.moveTo(wVerts[wI0].x, wVerts[wI0].y); ctx.lineTo(wVerts[wI2].x, wVerts[wI2].y);
+                  }
+                }
+              }
+            }
+            ctx.strokeStyle = wStyles[wB];
+            ctx.stroke();
+          }
+        }
+        /* effective potential heatmap on the orbital plane (Roche toggle) */
+        if (state.showRoche) {
+          var potKey = sys.id + "|" + sys.stars[0].mass + "|" + sys.stars[1].mass;
+          if (potCache.key !== potKey) potCache = { key: potKey, canvas: buildPotential(sys) };
+          var relX = pos.p2.x - pos.p1.x, relY = pos.p2.y - pos.p1.y;
+          var th = Math.atan2(relY, relX), sepU = pos.sep;
+          var pk = 2 * POT_E / POT_N, cosT = Math.cos(th), sinT = Math.sin(th);
+          function potPt(px, py) {
+            var u = px * pk - POT_E, v = POT_E - py * pk;
+            var pr = project({ x: sepU * (cosT * u - sinT * v), y: sepU * (sinT * u + cosT * v) }, state.incl, state.rot);
+            return { x: cx + pr.x * scale, y: cy - pr.y * scale };
+          }
+          var o0 = potPt(0, 0), oX = potPt(1, 0), oY = potPt(0, 1);
+          ctx.save();
+          ctx.globalAlpha = 0.96;
+          ctx.imageSmoothingEnabled = true;
+          if (ctx.imageSmoothingQuality !== undefined) ctx.imageSmoothingQuality = "high";
+          ctx.setTransform(oX.x - o0.x, oX.y - o0.y, oY.x - o0.x, oY.y - o0.y, o0.x, o0.y);
+          ctx.drawImage(potCache.canvas, 0, 0);
+          ctx.restore();
+        }
+        /* orbits */
+        if (state.showOrbit) {
+          for (var oi = 0; oi < 2; oi++) {
+            var pts = orbitPoints(sys, oi, state.incl, state.rot);
+            ctx.beginPath();
+            for (var k = 0; k < pts.length; k++) {
+              var px = cx + pts[k].x * scale, py = cy - pts[k].y * scale;
+              if (k === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+            }
+            ctx.closePath();
+            ctx.strokeStyle = oi === 0 ? "rgba(232,182,76,0.4)" : "rgba(127,178,229,0.4)";
+            ctx.lineWidth = 1 * DPR;
+            ctx.stroke();
+          }
+          /* hierarchical companion orbits (dashed = estimated elements) */
+          (sys.companions || []).forEach(function (comp, ci) {
+            var ep = compEllipse(sys, comp), cScr = centerScreen(comp);
+            var rgb = hexRgb(COMP_COLORS[ci % COMP_COLORS.length]);
+            ctx.beginPath();
+            for (var k = 0; k < ep.length; k++) {
+              var oPr = project(ep[k], state.incl + (comp.inclTilt || 0), state.rot + (comp.rotOffset || 0));
+              var px = cScr.x + oPr.x * scale, py = cScr.y - oPr.y * scale;
+              if (k === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+            }
+            ctx.closePath();
+            if (comp.approx) ctx.setLineDash([4 * DPR, 4 * DPR]);
+            ctx.strokeStyle = "rgba(" + rgb[0] + "," + rgb[1] + "," + rgb[2] + ",0.5)";
+            ctx.lineWidth = 1 * DPR;
+            ctx.stroke();
+            ctx.setLineDash([]);
+          });
+          /* planet orbits around their host star (or the pair's barycenter) */
+          (sys.planets || []).forEach(function (pl) {
+            var hostScr = pl.host === "bary" ? { x: cx, y: cy } : screen[pl.host];
+            var ep = planetEllipse(pl), prgb = hexRgb(pl.color);
+            ctx.beginPath();
+            for (var k = 0; k < ep.length; k++) {
+              var oPr = project(ep[k], state.incl + (pl.inclTilt || 0), state.rot + (pl.rotOffset || 0));
+              var px = hostScr.x + oPr.x * scale, py = hostScr.y - oPr.y * scale;
+              if (k === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+            }
+            ctx.closePath();
+            ctx.strokeStyle = "rgba(" + prgb[0] + "," + prgb[1] + "," + prgb[2] + ",0.65)";
+            ctx.lineWidth = 1.2 * DPR;
+            ctx.stroke();
+          });
+        }
+        /* trails */
+        if (state.showTrail) {
+          for (var ti = 0; ti < bodies.length; ti++) {
+            var tr = trails[ti];
+            if (tr && tr.length > 1) {
+              var rgbT = hexRgb(bodyColor(ti) === "#f0cd7e" ? "#e8b64c" : bodyColor(ti) === "#a9cbf0" ? "#7fb2e5" : bodyColor(ti));
+              for (var tj = 1; tj < tr.length; tj++) {
+                var a0 = tr[tj - 1], a1 = tr[tj];
+                if (Math.abs(a1.x - a0.x) > W * 0.5) continue;
+                ctx.beginPath(); ctx.moveTo(a0.x, a0.y); ctx.lineTo(a1.x, a1.y);
+                ctx.strokeStyle = "rgba(" + rgbT[0] + "," + rgbT[1] + "," + rgbT[2] + "," + (0.35 * tj / tr.length) + ")";
+                ctx.lineWidth = 1.6 * DPR;
+                ctx.stroke();
+              }
+            }
+          }
+        }
+        /* planet trails */
+        if (state.showTrail) {
+          for (var pti = 0; pti < planetScr.length; pti++) {
+            var ptr = planetTrails[pti];
+            if (ptr && ptr.length > 1) {
+              var prgbT = hexRgb(sys.planets[pti].color);
+              for (var ptj = 1; ptj < ptr.length; ptj++) {
+                var q0 = ptr[ptj - 1], q1 = ptr[ptj];
+                if (Math.abs(q1.x - q0.x) > W * 0.5) continue;
+                ctx.beginPath(); ctx.moveTo(q0.x, q0.y); ctx.lineTo(q1.x, q1.y);
+                ctx.strokeStyle = "rgba(" + prgbT[0] + "," + prgbT[1] + "," + prgbT[2] + "," + (0.4 * ptj / ptr.length) + ")";
+                ctx.lineWidth = 1.4 * DPR;
+                ctx.stroke();
+              }
+            }
+          }
+        }
+        /* connecting lines: main pair + each companion to its center */
+        ctx.beginPath(); ctx.moveTo(s1.x, s1.y); ctx.lineTo(s2.x, s2.y);
+        ctx.strokeStyle = "rgba(200,210,230,0.18)"; ctx.lineWidth = 1 * DPR; ctx.stroke();
+        (sys.companions || []).forEach(function (comp, ci) {
+          var cScr = centerScreen(comp), bScr = screen[2 + ci];
+          ctx.beginPath(); ctx.moveTo(cScr.x, cScr.y); ctx.lineTo(bScr.x, bScr.y);
+          ctx.strokeStyle = "rgba(200,210,230,0.13)"; ctx.lineWidth = 1 * DPR; ctx.stroke();
+        });
+
+        /* barycenter */
+        if (state.showBary) {
+          ctx.strokeStyle = "rgba(255,255,255,0.75)"; ctx.lineWidth = 1.2 * DPR;
+          var b = 6 * DPR;
+          ctx.beginPath();
+          ctx.moveTo(cx - b, cy); ctx.lineTo(cx + b, cy);
+          ctx.moveTo(cx, cy - b); ctx.lineTo(cx, cy + b);
+          ctx.stroke();
+        }
+        /* star radii in px: physical, but clamped */
+        function starPx(st) {
+          var px = st.radius * RSUN_AU * scale;
+          var minPx = (st.kind === "wd" ? 3.2 : st.kind === "bh" ? 7 : 4.5) * DPR;
+          var maxPx = Math.min(W, H) * 0.16;
+          return Math.max(minPx, Math.min(maxPx, px));
+        }
+        /* draw farther star first (all bodies, incl. companions) */
+        var order = bodies.map(function (_, i) { return i; }).sort(function (a, b) { return prs[a].z - prs[b].z; });
+        for (var di = 0; di < order.length; di++) {
+          var idx = order[di], st = bodies[idx].star, sp = screen[idx];
+          drawStar(ctx, sp.x, sp.y, starPx(st), st.sp, st.kind);
+        }
+        /* planets: small rimmed discs, distinct from the glowing stars */
+        planetScr.forEach(function (ps, pi) {
+          var pl = sys.planets[pi], prgb = hexRgb(pl.color);
+          var rP = 3.6 * DPR;
+          var pglow = ctx.createRadialGradient(ps.x, ps.y, 0, ps.x, ps.y, rP * 3);
+          pglow.addColorStop(0, "rgba(" + prgb[0] + "," + prgb[1] + "," + prgb[2] + ",0.5)");
+          pglow.addColorStop(1, "rgba(" + prgb[0] + "," + prgb[1] + "," + prgb[2] + ",0)");
+          ctx.fillStyle = pglow;
+          ctx.beginPath(); ctx.arc(ps.x, ps.y, rP * 3, 0, Math.PI * 2); ctx.fill();
+          ctx.fillStyle = pl.color;
+          ctx.beginPath(); ctx.arc(ps.x, ps.y, rP, 0, Math.PI * 2); ctx.fill();
+          ctx.strokeStyle = "rgba(255,255,255,0.9)"; ctx.lineWidth = 1.1 * DPR;
+          ctx.beginPath(); ctx.arc(ps.x, ps.y, rP, 0, Math.PI * 2); ctx.stroke();
+        });
+        /* labels */
+        if (state.showLabel) {
+          ctx.font = "600 " + 12.5 * DPR + "px 'Noto Sans JP', sans-serif";
+          for (var li = 0; li < bodies.length; li++) {
+            var lst = bodies[li].star, lsp = screen[li];
+            var lx = lsp.x + starPx(lst) + 8 * DPR, ly = lsp.y - starPx(lst) - 4 * DPR;
+            ctx.fillStyle = "rgba(5,7,13,0.65)";
+            var tw = ctx.measureText(lst.name).width;
+            ctx.fillRect(lx - 3 * DPR, ly - 12 * DPR, tw + 6 * DPR, 16 * DPR);
+            ctx.fillStyle = bodyColor(li);
+            ctx.fillText(lst.name, lx, ly);
+          }
+          ctx.font = "600 " + 11.5 * DPR + "px 'Noto Sans JP', sans-serif";
+          planetScr.forEach(function (ps, pi) {
+            var pl = sys.planets[pi];
+            var lx = ps.x + 7 * DPR, ly = ps.y - 7 * DPR;
+            ctx.fillStyle = "rgba(5,7,13,0.65)";
+            var tw = ctx.measureText(pl.name).width;
+            ctx.fillRect(lx - 3 * DPR, ly - 11 * DPR, tw + 6 * DPR, 15 * DPR);
+            ctx.fillStyle = pl.color;
+            ctx.fillText(pl.name, lx, ly);
+          });
+          if (state.showBary) {
+            ctx.font = "500 " + 11 * DPR + "px 'Noto Sans JP', sans-serif";
+            ctx.fillStyle = "rgba(200,208,224,0.85)";
+            ctx.fillText("共通重心", cx + 9 * DPR, cy + 14 * DPR);
+          }
+        }
+
+        /* trails update */
+        var maxTrail = 260;
+        for (var ui = 0; ui < bodies.length; ui++) {
+          trails[ui].push({ x: screen[ui].x, y: screen[ui].y });
+          if (trails[ui].length > maxTrail) trails[ui].shift();
+        }
+        while (planetTrails.length < planetScr.length) planetTrails.push([]);
+        if (planetTrails.length > planetScr.length) planetTrails.length = planetScr.length;
+        for (var pui = 0; pui < planetScr.length; pui++) {
+          planetTrails[pui].push({ x: planetScr[pui].x, y: planetScr[pui].y });
+          if (planetTrails[pui].length > maxTrail) planetTrails[pui].shift();
+        }
+
+        /* live readouts */
+        var distPc = sys.distLy / 3.26156;
+        var projSep = Math.sqrt(Math.pow(pr1.x - pr2.x, 2) + Math.pow(pr1.y - pr2.y, 2));
+        lastFrame = { sepAU: pos.sep, sepArc: projSep / distPc, phase: pos.phase };
+        $("lvDist").textContent = pos.sep < 1 ? fmtNum(pos.sep, 3) + " AU" : fmtNum(pos.sep, pos.sep < 20 ? 2 : 1) + " AU";
+        $("lvSep").textContent = lastFrame.sepArc >= 0.01 ? fmtNum(lastFrame.sepArc, 2) + " ″" : fmtNum(lastFrame.sepArc * 1000, 1) + " mas";
+        $("elapsed").textContent = fmtDays(state.tDays);
+      }
+
+      /* ================= UI ================= */
+      var presetsBox = $("presets");
+      var presetBtns = [];
+      SYSTEMS.forEach(function (sys) {
+        var b = document.createElement("button");
+        b.className = "preset";
+        b.setAttribute("aria-pressed", sys === state.sys ? "true" : "false");
+        var periodTxt = sys.periodDays < 800 ? fmtNum(sys.periodDays, sys.periodDays < 10 ? 2 : 0) + " 日周期" : fmtNum(sys.periodDays / 365.25, sys.periodDays / 365.25 < 100 ? 1 : 0) + " 年周期";
+        b.innerHTML = "<span class='pname'></span><span class='pmeta'></span>";
+        (function () { var el = b.querySelector(".pname"); el.textContent = sys.name; if (sys.constellation) { var cs = document.createElement("span"); cs.className = "constel"; cs.textContent = "（" + sys.constellation + "）"; el.appendChild(cs); } })();
+        (function () {
+          var meta = b.querySelector(".pmeta");
+          meta.textContent = periodTxt + " · " + sys.distLy.toLocaleString("ja-JP") + " 光年";
+          if (sys.multi) {
+            meta.appendChild(document.createTextNode(" · "));
+            var mb = document.createElement("span");
+            mb.className = "badge badge-multi";
+            mb.textContent = sys.multiLabel || "多重星系";
+            meta.appendChild(mb);
+          }
+          if (sys.planets && sys.planets.length) {
+            meta.appendChild(document.createTextNode(" · "));
+            var pb = document.createElement("span");
+            pb.className = "badge badge-planet";
+            pb.textContent = "惑星";
+            meta.appendChild(pb);
+          }
+        })();
+        b.addEventListener("click", function () { selectSystem(sys, { navigate: true }); });
+        presetsBox.appendChild(b);
+        presetBtns.push({ btn: b, sys: sys });
+      });
+      var customBtn = document.createElement("button");
+      customBtn.className = "preset custom";
+      customBtn.setAttribute("aria-pressed", "false");
+      customBtn.innerHTML = "<span class='pname'>カスタム</span><span class='pmeta'>質量・軌道を自由に設定</span>";
+      customBtn.addEventListener("click", function () { selectSystem(buildCustom(), { navigate: true }); });
+      presetsBox.appendChild(customBtn);
+
+      function showViewer() {
+        $("screenList").classList.add("hidden");
+        $("screenViewer").classList.remove("hidden");
+        $("btnBack").classList.remove("hidden");
+        onResize();
+        var reduce = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+        window.scrollTo({ top: 0, behavior: reduce ? "auto" : "smooth" });
+      }
+      function showList() {
+        $("screenViewer").classList.add("hidden");
+        $("screenList").classList.remove("hidden");
+        $("btnBack").classList.add("hidden");
+        var reduce = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+        window.scrollTo({ top: 0, behavior: reduce ? "auto" : "smooth" });
+      }
+      $("btnBack").addEventListener("click", showList);
+      function fmtPeriod(days) {
+        if (days < 800) return fmtNum(days, days < 10 ? 3 : 1) + " 日";
+        return fmtNum(days / 365.25, days / 365.25 < 100 ? 2 : 0) + " 年";
+      }
+      function selectSystem(sys, opts) {
+        state.sys = sys;
+        state.tDays = 0;
+        trails = [];
+        planetTrails = [];
+        /* the approach view only exists for systems with planets */
+        state.focusPlanet = false;
+        state.focusT = 0;
+        state.focusTarget = 0;
+        $("tglFocus").setAttribute("aria-pressed", "false");
+        $("tglFocus").classList.toggle("hidden", !(sys.planets && sys.planets.length));
+        if (!sys.custom) {
+          state.incl = sys.incl;
+        }
+        if (opts && opts.navigate) {
+          /* a freshly picked system starts from its default viewpoint */
+          state.rot = 20;
+          trails = [];
+        }
+        presetBtns.forEach(function (p) { p.btn.setAttribute("aria-pressed", p.sys === sys ? "true" : "false"); });
+        customBtn.setAttribute("aria-pressed", sys.custom ? "true" : "false");
+        $("customPanel").classList.toggle("hidden", !sys.custom);
+        (function () { var el = $("sysName"); el.textContent = sys.name; if (sys.constellation) { var cs = document.createElement("span"); cs.className = "constel"; cs.textContent = "（" + sys.constellation + "）"; el.appendChild(cs); } })();
+        $("sysEn").textContent = sys.en;
+        /* Wikipedia links (hidden for the custom system, which has no article) */
+        var hasWiki = !!sys.wiki;
+        $("wikiLink").classList.toggle("hidden", !hasWiki);
+        $("wikiMoreWrap").classList.toggle("hidden", !hasWiki);
+        if (hasWiki) {
+          $("wikiLink").href = sys.wiki;
+          var wl2 = $("wikiLink2");
+          wl2.href = sys.wiki;
+          wl2.textContent = "Wikipedia「" + (sys.wikiTitle || sys.name) + "」";
+        }
+        /* data table */
+        var rows = [
+          ["周期", fmtPeriod(sys.periodDays)],
+          ["軌道長半径 a", fmtNum(sys.a, sys.a < 1 ? 3 : sys.a < 100 ? 1 : 0) + " AU"],
+          ["離心率 e", sys.e.toFixed(2) + (sys.e === 0 ? "（円軌道）" : sys.e > 0.45 ? "（細長い楕円）" : "")],
+          ["地球からの距離", sys.distLy.toLocaleString("ja-JP") + " 光年"],
+          ["合計質量", fmtNum(sys.stars[0].mass + sys.stars[1].mass, 1) + " M☉（太陽質量）"],
+          ["近星点 / 遠星点", fmtNum(sys.a * (1 - sys.e), sys.a < 1 ? 3 : 1) + " AU / " + fmtNum(sys.a * (1 + sys.e), sys.a < 1 ? 3 : 1) + " AU"]
+        ];
+        if (sys.multi) rows.splice(1, 0, ["星系の構成", sys.multi]);
+        var comps = sys.companions || [];
+        if (comps.length) {
+          var compLines = comps.map(function (c) {
+            var centerTxt = c.center === "bary" || c.center === undefined ? "ペア全体の重心" : "親星";
+            return c.star.name + "：" + centerTxt + "の周り · 周期 " + fmtPeriod(c.periodDays) + " · a " + fmtNum(c.a, c.a < 1 ? 2 : 0) + " AU" + (c.approx ? "（推定値）" : "");
+          });
+          rows.push(["階層軌道（全ての星）", compLines.join("<br />") + "<span class='sub'>ビューアでは模式表示（内側は拡大・外側は圧縮、推定値は破線）</span>"]);
+        }
+        var pls = sys.planets || [];
+        if (pls.length) {
+          var allHostStars = sys.stars.concat(comps.map(function (c) { return c.star; }));
+          var plLines = pls.map(function (pl) {
+            var hostTxt = pl.host === "bary" ? "ペア全体の重心（周連星惑星）" : allHostStars[pl.host].name;
+            return pl.name + "：" + hostTxt + "の周り · 周期 " + fmtPeriod(pl.periodDays) + " · a " + fmtNum(pl.a, 3) + " AU";
+          });
+          rows.push(["惑星", plLines.join("<br />") + "<span class='sub'>ビューアでは模式表示（軌道は拡大）。ステージ下の「惑星に接近」で拡大表示できます</span>"]);
+        }
+        if (sys.approx) rows.push(["注記", "軌道要素は推定値"]);
+        $("dataBody").innerHTML = rows.map(function (r) {
+          return "<tr><th>" + r[0] + "</th><td>" + r[1] + "</td></tr>";
+        }).join("");
+        /* description */
+        $("descBox").innerHTML = sys.desc.map(function (p) { return "<p class='desc'></p>"; }).join("");
+        var ps = $("descBox").querySelectorAll(".desc");
+        sys.desc.forEach(function (p, i) { ps[i].textContent = p; });
+        /* star cards: main pair + every companion (all drawn hierarchically) */
+        var compStars = (sys.companions || []).map(function (c) { return c.star; });
+        var allStars = sys.stars.concat(compStars).concat(sys.extraStars || []);
+        var compNotes = (sys.companions || []).map(function (c) { return c.note || ""; });
+        $("starCards").innerHTML = allStars.map(function (st, i) {
+          var extra = i >= sys.stars.length;
+          var note = "";
+          if (extra) {
+            var ci = i - sys.stars.length;
+            note = ci < compNotes.length ? compNotes[ci] : "第3の星。ペアの外側を大きく回るため、ビューアには描画していません。";
+          }
+          return "<div class='star-card'><div class='sname'><span class='dot' style='background:" + bodyColor(i) + ";box-shadow:0 0 8px " + bodyColor(i) + "'></span><span class='nm'></span></div>" +
+            "<dl><dt>スペクトル型</dt><dd class='sp'></dd><dt>質量</dt><dd>" + fmtNum(st.mass, 2) + " M☉</dd>" +
+            "<dt>半径</dt><dd>" + (st.kind === "bh" ? "—（事象の地平面）" : fmtNum(st.radius, st.radius < 0.1 ? 4 : 2) + " R☉") + "</dd>" +
+            "<dt>光度</dt><dd>" + (st.lum > 0 ? st.lum.toLocaleString("ja-JP", { maximumFractionDigits: 3 }) + " L☉" : "—") + "</dd></dl>" +
+            (note ? "<p class='extra-note'></p>" : "") + "</div>";
+        }).join("");
+        var noteEls = $("starCards").querySelectorAll(".extra-note");
+        var noteTexts = allStars.map(function (st, i) {
+          if (i < sys.stars.length) return "";
+          var ci = i - sys.stars.length;
+          return ci < compNotes.length ? compNotes[ci] : "第3の星。ペアの外側を大きく回るため、ビューアには描画していません。";
+        }).filter(function (t) { return t; });
+        noteEls.forEach(function (el, i) { el.textContent = noteTexts[i] || ""; });
+        var cards = $("starCards").querySelectorAll(".star-card");
+        allStars.forEach(function (st, i) {
+          cards[i].querySelector(".nm").textContent = st.name;
+          cards[i].querySelector(".sp").textContent = st.spLabel;
+        });
+        /* planet cards, appended after the star cards */
+        (sys.planets || []).forEach(function (pl) {
+          var hostName = pl.host === "bary" ? "連星ペア全体" : allStars[pl.host].name;
+          var card = document.createElement("div");
+          card.className = "star-card planet-card";
+          card.innerHTML = "<div class='sname'><span class='dot' style='background:" + pl.color + ";box-shadow:0 0 8px " + pl.color + "'></span><span class='nm'></span><span class='ptag'>惑星</span></div>" +
+            "<dl><dt>周りを回る相手</dt><dd class='host'></dd><dt>公転周期</dt><dd>" + fmtPeriod(pl.periodDays) + "</dd>" +
+            "<dt>軌道長半径</dt><dd>" + fmtNum(pl.a, 3) + " AU</dd><dt>質量</dt><dd class='mass'></dd></dl>" +
+            (pl.note ? "<p class='extra-note'></p>" : "");
+          card.querySelector(".nm").textContent = pl.name;
+          card.querySelector(".host").textContent = hostName;
+          card.querySelector(".mass").textContent = pl.massTxt || "—";
+          if (pl.note) card.querySelector(".extra-note").textContent = pl.note;
+          $("starCards").appendChild(card);
+        });
+        /* Picking a system on the list screen switches to the viewer screen */
+        if (opts && opts.navigate) showViewer();
+      }
+
+      /* controls */
+      function bindRange(id, outId, fn) {
+        $(id).addEventListener("input", function () { fn(parseFloat(this.value)); });
+      }
+      bindRange("rngZoom", "outZoom", function (v) { state.zoom = v / 100; $("outZoom").textContent = "×" + (v / 100).toFixed(1); trails = []; planetTrails = []; });
+
+      /* drag on the canvas to change the viewing direction:
+         horizontal drag rotates the view, vertical drag changes the tilt */
+      var dragPt = null;
+      sky.addEventListener("pointerdown", function (ev) {
+        dragPt = { x: ev.clientX, y: ev.clientY };
+        if (sky.setPointerCapture) { try { sky.setPointerCapture(ev.pointerId); } catch (e) {} }
+        sky.style.cursor = "grabbing";
+      });
+      sky.addEventListener("pointermove", function (ev) {
+        if (!dragPt) return;
+        var dx = ev.clientX - dragPt.x, dy = ev.clientY - dragPt.y;
+        dragPt = { x: ev.clientX, y: ev.clientY };
+        state.rot = ((state.rot + dx * 0.4) % 360 + 360) % 360;
+        state.incl = Math.max(0, Math.min(180, state.incl + dy * 0.4));
+        trails = [];
+      });
+      function endDrag() { dragPt = null; sky.style.cursor = ""; }
+      sky.addEventListener("pointerup", endDrag);
+      sky.addEventListener("pointercancel", endDrag);
+      function bindToggle(id, key) {
+        var el = $(id);
+        if (!el) return;
+        el.addEventListener("click", function () {
+          state[key] = !state[key];
+          this.setAttribute("aria-pressed", state[key] ? "true" : "false");
+        });
+      }
+      bindToggle("tglRoche", "showRoche");
+      bindToggle("tglWarp", "showWarp");
+      $("tglFocus").addEventListener("click", function () {
+        state.focusPlanet = !state.focusPlanet;
+        this.setAttribute("aria-pressed", state.focusPlanet ? "true" : "false");
+        /* glide the camera toward (or away from) the planets; the frame loop
+           eases state.focusT to this target. Reduced motion snaps instantly. */
+        state.focusTarget = state.focusPlanet ? 1 : 0;
+        if (window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches) state.focusT = state.focusTarget;
+        trails = [];
+        planetTrails = [];
+      });
+
+      /* custom controls */
+      function refreshCustom() {
+        if (state.sys.custom) { var s = buildCustom(); s.incl = state.sys.incl; selectSystemKeep(s); }
+        var c = state.custom;
+        var periodYr = Math.sqrt(Math.pow(c.a, 3) / (c.m1 + c.m2));
+        $("customPeriod").textContent = fmtPeriod(periodYr * 365.25);
+      }
+      function selectSystemKeep(sys) {
+        /* like selectSystem but preserve elapsed time & view */
+        var t = state.tDays;
+        selectSystem(sys);
+        state.tDays = t;
+      }
+      bindRange("rngA", "outA", function (v) {
+        var a = Math.pow(10, -1.3 + (v / 100) * 3.6); /* 0.05 .. 200 AU */
+        state.custom.a = Math.round(a * 100) / 100;
+        $("outA").textContent = fmtNum(state.custom.a, state.custom.a < 10 ? 2 : 0) + " AU";
+        refreshCustom();
+      });
+      bindRange("rngE", "outE", function (v) { state.custom.e = v / 100; $("outE").textContent = state.custom.e.toFixed(2); refreshCustom(); });
+      bindRange("rngM1", "outM1", function (v) { state.custom.m1 = v / 100; $("outM1").textContent = state.custom.m1.toFixed(1) + " M☉"; refreshCustom(); });
+      bindRange("rngM2", "outM2", function (v) { state.custom.m2 = v / 100; $("outM2").textContent = state.custom.m2.toFixed(1) + " M☉"; refreshCustom(); });
+      $("selSp1").addEventListener("change", function () { state.custom.sp1 = this.value; refreshCustom(); });
+      $("selSp2").addEventListener("change", function () { state.custom.sp2 = this.value; refreshCustom(); });
+
+      /* init custom slider outputs */
+      (function () {
+        var a0 = Math.pow(10, -1.3 + 0.55 * 3.6);
+        state.custom.a = Math.round(a0 * 100) / 100;
+        $("outA").textContent = fmtNum(state.custom.a, 1) + " AU";
+      })();
+
+      /* ================= loop ================= */
+      var lastTs = null;
+      function frame(ts) {
+        if (lastTs === null) lastTs = ts;
+        var dt = Math.min(0.1, (ts - lastTs) / 1000);
+        lastTs = ts;
+        if (state.playing) {
+          var daysPerSec = state.sys.periodDays / 14; /* fixed pace: 1 orbit / 14 s */
+          state.tDays += dt * daysPerSec;
+        }
+        /* camera glide for the planet approach: ~0.9 s each way */
+        if (state.focusT !== state.focusTarget) {
+          var step = dt / 0.9;
+          if (state.focusTarget > state.focusT) state.focusT = Math.min(state.focusTarget, state.focusT + step);
+          else state.focusT = Math.max(state.focusTarget, state.focusT - step);
+        }
+        draw(ts);
+        requestAnimationFrame(frame);
+      }
+      function onResize() { fitCanvas(sky); trails = []; }
+      window.addEventListener("resize", onResize);
+      fitCanvas(sky);
+      selectSystem(SYSTEMS[0]);
+      requestAnimationFrame(frame);
+    })();
+    </script>
+  </body>
+</html>
