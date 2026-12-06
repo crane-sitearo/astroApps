@@ -705,9 +705,23 @@
               var man = null;
               if (q2.short.indexOf('東方最大離角') === 0) man = MANUAL['東方最大離角'];
               if (q2.key === '2027-02-10' && q2.kind === '留') man = MANUAL['2027-02-10-留'];
+              var manOk = false;
               if (man) {
-                placed.push(labelBox(q2.px.x + man[0] * PXH, q2.px.y + man[1] * PXD, q2.label, 15, '#ffffff'));
-              } else {
+                // manual offsets are a preference only: if the spot would cover a
+                // phase disk (or another label), fall back to collision-free placement
+                ctx.font = '500 15px "Noto Sans JP","Hiragino Kaku Gothic ProN",sans-serif';
+                var mhw = ctx.measureText(q2.label).width / 2 + 9, mhh = 15 / 2 + 7;
+                var mcx = q2.px.x + man[0] * PXH, mcy = q2.px.y + man[1] * PXD;
+                manOk = mcx - mhw >= PL + 2 && mcx + mhw <= PR - 2 && mcy - mhh >= PT + 2 && mcy + mhh <= PB - 2;
+                if (manOk) {
+                  for (var moi = 0; moi < placed.length; moi++) {
+                    var mo = placed[moi];
+                    if (Math.abs(mcx - mo.cx) < mhw + mo.hw && Math.abs(mcy - mo.cy) < mhh + mo.hh) { manOk = false; break; }
+                  }
+                }
+                if (manOk) placed.push(labelBox(mcx, mcy, q2.label, 15, '#ffffff'));
+              }
+              if (!manOk) {
                 placeLabel(q2.px.x, q2.px.y, q2.label, 15, '#ffffff');
               }
             }
