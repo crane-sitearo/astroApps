@@ -67,13 +67,12 @@
       .ov-bl{ bottom:12px; left:12px; }
       .ov-br{ bottom:12px; right:12px; }
       .ov-tr{ top:12px; right:12px; text-align:center; }
-      /* 日付・時刻の読み出し：ステージ上部の空きスペースに大きく表示。
-         top は JS が月の大きさに合わせて調整し、月盤・平均円と重ねない。 */
+      /* 日付・時刻の読み出し：ステージ上部、左上のバッジ列のすぐ下に大きく表示。
+         top は JS がバッジ列の高さと月の大きさに合わせて調整し、
+         月盤・平均円と重ねない。 */
       .stage-clock{
-        left:50%; transform:translateX(-50%); top:56px; z-index:6;
+        left:50%; transform:translateX(-50%); top:48px; z-index:6;
         text-align:center; color:#f2e9d8; white-space:nowrap;
-        background:rgba(5,8,14,.55); border:1px solid rgba(230,200,140,.28);
-        border-radius:12px; padding:5px 18px 7px; backdrop-filter:blur(3px);
         font-variant-numeric:tabular-nums;
       }
       .stage-clock .sc-date{ font-size:15px; font-weight:700; letter-spacing:.05em; line-height:1.35; }
@@ -171,7 +170,6 @@
         .now-btn svg{ display:none; }
         .now-btn{ padding:6px 8px; }
         .speedbox select{ max-width:80px; }
-        .stage-clock{ padding:5px 12px 7px; }
         .stage-clock .sc-date{ font-size:13.5px; }
         .stage-clock .sc-time{ font-size:24px; }
         .stage-clock .sc-utc{ display:none; }
@@ -1001,14 +999,17 @@ function tick(now){
   if (arrow) arrow.style.transform = "rotate(" + a.paDeg.toFixed(1) + "deg)";
   if (W) updateLabels(a, W/2, H/2, rPx);
 
-  /* --- ステージ内時計の位置：月盤と平均円のうち大きい方の上端より上に置く。
-     狭い画面では左上のバッジ列の下（52px）を下限にし、重なりを避ける --- */
+  /* --- ステージ内時計の位置：左上のバッジ列のすぐ下を基本位置にする。
+     月が大きく、月盤・平均円の上端がその位置まで迫る場合は、上端の
+     すぐ上までずらして重なりを避ける（自動調整） --- */
   var scEl = $("stageClock");
   if (scEl && W){
     var scH = scEl.offsetHeight || 66;
+    var tlEl = stage.querySelector(".ov-tl");
+    var wantTop = (tlEl ? 12 + tlEl.offsetHeight : 42) + 6;
     var moonTop = H/2 - Math.max(rPx, pxPerWorld);
-    var minTop = W < 640 ? 52 : 10;
-    scEl.style.top = Math.max(minTop, moonTop - scH - 10) + "px";
+    var clearTop = moonTop - scH - 10;
+    scEl.style.top = Math.max(10, Math.min(wantTop, clearTop)) + "px";
   }
 
   /* --- テキスト --- */
