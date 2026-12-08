@@ -151,9 +151,23 @@
       .secnav button svg{ width:15px; height:15px; display:block; flex:none; }
       .secnav button:active{ color:var(--ink); border-color:var(--ink-dim); }
       @media (max-width:560px){
-        .readout .small{ display:none; }
+        /* 日付（.big）と時刻（.small）はスマホ幅でも常時表示する。
+           UTC表記だけを落とし、各要素を詰めて1行に収める。 */
+        .dock-row{ gap:6px; }
+        .readout .big{ font-size:12.5px; }
+        .readout .small{ font-size:10.5px; }
+        .readout .small .utc{ display:none; }
         .secnav button{ padding:6px 8px; font-size:12.5px; }
-        .speedbox select{ max-width:104px; }
+        .speedbox svg{ display:none; }
+        .speedbox select{ max-width:88px; padding:4px 4px; }
+        .now-btn{ padding:6px 9px; }
+      }
+      @media (max-width:380px){
+        .play-btn{ width:42px; height:42px; min-height:42px; }
+        .now-btn svg{ display:none; }
+        .now-btn{ padding:6px 8px; }
+        .speedbox select{ max-width:80px; }
+        .readout .big{ font-size:12px; }
       }
       @media (max-width:520px){
         .secnav button .nav-label{ display:none; }
@@ -404,7 +418,7 @@
           </button>
           <div class="readout" aria-live="off">
             <div class="big" id="clockBig">—</div>
-            <div class="small" id="clockSmall">—</div>
+            <div class="small"><span id="clockTime">—</span><span class="utc" id="clockUtc"></span></div>
           </div>
         </div>
         <div class="dock-row dock-row-2">
@@ -838,8 +852,11 @@ if (window.ResizeObserver) new ResizeObserver(resizeMoon).observe($("stage"));
 window.addEventListener("resize", resizeMoon);
 
 /* ================= 表示の更新 ================= */
-var fmtClock = new Intl.DateTimeFormat("ja-JP", { year: "numeric", month: "long", day: "numeric", weekday: "short" });
 var fmtTime = new Intl.DateTimeFormat("ja-JP", { hour: "2-digit", minute: "2-digit", second: "2-digit" });
+var WEEKDAYS = ["日", "月", "火", "水", "木", "金", "土"];
+function fmtDateStr(d){
+  return d.getFullYear() + "年" + (d.getMonth() + 1) + "月" + d.getDate() + "日（" + WEEKDAYS[d.getDay()] + "）";
+}
 var fmtKm = function(v){ return Math.round(v).toLocaleString("ja-JP"); };
 var fmtSigned = function(v, unit){ return (v > 0 ? "+" : "") + v.toFixed(2) + unit; };
 
@@ -978,8 +995,9 @@ function tick(now){
   if (W) updateLabels(a, W/2, H/2, rPx);
 
   /* --- テキスト --- */
-  setText("clockBig", fmtTime.format(date));
-  setText("clockSmall", fmtClock.format(date) + " ／ UTC " + date.toISOString().slice(11, 19));
+  setText("clockBig", fmtDateStr(date));
+  setText("clockTime", fmtTime.format(date));
+  setText("clockUtc", " ／ UTC " + date.toISOString().slice(11, 19));
   var pname = phaseName(a.phaseDeg);
   setText("phaseBadge", pname);
   var age = (state.t - lunaStart.getTime())/86400000;
