@@ -61,6 +61,19 @@
         line-height:1.45; font-variant-numeric: tabular-nums; text-shadow: 0 1px 5px #000; white-space:nowrap;
       }
       .cell .dt b{ color: var(--text); font-weight:700; }
+      .cell .dt .row{ display:flex; align-items:center; gap:4px; }
+      .cell .dt .row + .row{ margin-top:1px; }
+      .cell .dt .pair{ display:inline-flex; align-items:center; gap:3px; margin-left:6px; }
+      .cell .dt svg{ width:13px; height:13px; flex:none; fill: var(--dim); }
+      .cell .badge{
+        position:absolute; top:8px; right:8px; display:none;
+        width:22px; height:22px; border-radius:50%;
+        font-size:11px; font-weight:700; line-height:1;
+        align-items:center; justify-content:center; text-shadow: 0 1px 4px #000;
+      }
+      .cell .badge.good{ display:flex; background:rgba(226,172,64,.20); border:1px solid var(--gold-dim); color:#f2cf82; }
+      .cell .badge.bad{ display:flex; background:rgba(10,16,32,.55); border:1px solid #45536f; color:#9fb0cf; }
+      .cell .badge svg{ width:13px; height:13px; flex:none; fill: currentColor; display:block; }
       /* ---------- dock（下部固定の統一UI） ---------- */
       .dock{
         position:fixed; left:50%; transform:translateX(-50%); bottom:0; z-index:20;
@@ -155,7 +168,7 @@
       <div class="strip" id="strip"></div>
 
       <footer>
-        大きさは、その天体がその年に最も大きく見える日を100%とした相対表示。月の満ち欠けと秤動、水星・金星・火星の満ち欠け、木星・土星・天王星・海王星の環の傾きを、軌道計算から描いている。<br />
+        大きさは、その天体がその年に最も大きく見える日を100%とした相対表示。月の満ち欠けと秤動、水星・金星・火星の満ち欠け、木星・土星・天王星・海王星の環の傾きを、軌道計算から描いている。セル左下の数値はアイコンの順に視直径・等級・環の傾き（等級は位相角などで補正した近似値）。セル右上の印は観測の目安で、親指を上げたアイコンは好機、下げたアイコンは不適（離角・視直径などから判定。水星の高度は東京付近の日没・日の出時で計算。太陽と月は対象外）。<br />
         テクスチャ: Solar System Scope（CC BY 4.0、NASA等の観測画像をもとに作成）／ 位置・位相の計算: ケプラー軌道要素による近似計算（JPL DE440 暦と照合済み）
       </footer>
     </div>
@@ -165,8 +178,8 @@
         <button id="playBtn" aria-label="再生・停止"></button>
         <div class="sliders">
           <div class="srow">
-            <label>再生速度<b id="speedVal">2.0秒/月</b></label>
-            <input type="range" id="speed" min="-1" max="1" step="0.01" value="0" aria-label="再生速度（1ヶ月あたりの秒数）" />
+            <label>再生速度<b id="speedVal">5.0秒/月</b></label>
+            <input type="range" id="speed" min="-1" max="1" step="0.01" value="0.661" aria-label="再生速度（1ヶ月あたりの秒数）" />
           </div>
           <div class="srow">
             <label>日付<b id="scrubVal"></b></label>
@@ -292,12 +305,15 @@ function bodyState(key, date){
     distKm = Math.hypot(B[0],B[1],B[2])*AU_KM;
   }
   const out = { distKm, distAU: distKm/AU_KM };
+  if (key === 'sun'){ out.geoLon = rev(atan2d(-S[1], -S[0])); out.geoLat = 0; }
+  else { const bl = Math.hypot(B[0], B[1], B[2]) || 1; out.geoLon = rev(atan2d(B[1], B[0])); out.geoLat = asind(B[2] / bl); }
   out.diamArcsec = 2*Math.atan(BODIES[key].radiusKm/distKm)*R2D*3600;
   const v = key==='sun' ? norm3(-S[0],-S[1],0) : norm3(-B[0],-B[1],-B[2]); // 天体→地球
   let s;
   if (key==='sun') s = v.slice();
   else if (key==='moon') s = norm3(S[0]-B[0], S[1]-B[1], S[2]-B[2]);
-  else { const hx = B[0]-S[0], hy = B[1]-S[1], hz = B[2]-S[2]; s = norm3(-hx,-hy,-hz); }
+  else { const hx = B[0]-S[0], hy = B[1]-S[1], hz = B[2]-S[2]; s = norm3(-hx,-hy,-hz); out.helioAU = Math.hypot(hx, hy, hz); }
+  if (key==='moon') out.helioAU = sun.r; else if (key==='sun') out.helioAU = 0;
   out.viewDir = v; out.sunDir = s;
   const cosi = Math.max(-1, Math.min(1, v[0]*s[0]+v[1]*s[1]+v[2]*s[2]));
   out.phase = Math.acos(cosi)*R2D;
@@ -520,7 +536,7 @@ function drawBody(g, P, store, key, st, scale){
 const $ = id => document.getElementById(id);
 const state = {
   year: 2027, tDays: 0, playing: !window.matchMedia('(prefers-reduced-motion: reduce)').matches,
-  secPerMonth: 2.0, selected: 'moon', maxDiam: {}, maxDate: {}, lastUiDay: -1, texReady: false
+  secPerMonth: 5.0, selected: 'moon', maxDiam: {}, minDiam: {}, maxDate: {}, lastUiDay: -1, texReady: false
 };
 const WD = ['日','月','火','水','木','金','土'];
 function dateOf(){ return new Date(Date.UTC(state.year, 0, 1) + state.tDays*86400000); }
@@ -534,13 +550,41 @@ function fmtDist(key, st){
   return st.distAU.toFixed(2) + ' AU（' + (st.distKm/1e8).toFixed(2) + '億km）';
 }
 function signed(x, digits){ return (x>=0?'+':'−') + Math.abs(x).toFixed(digits) + '°'; }
+function fmtMag(m){ return (m < 0 ? '−' : '') + Math.abs(m).toFixed(1); }
+/* 等級: Explanatory Supplement to the Astronomical Almanac 方式（V(1,0)＋位相角補正）。
+   土星は環の開き（地球の土星中心緯度）で補正、月は Allen の式、太陽は 1AU = −26.74 等基準 */
+function bodyMag(key, st){
+  if (key === 'sun') return -26.74 + 5 * Math.log10(st.distAU);
+  const i = st.phase, x = i / 100;
+  const base = 5 * Math.log10(st.helioAU * st.distAU);
+  switch (key){
+    case 'moon':    return 0.23 + base + 0.026 * i + 4e-9 * Math.pow(i, 4);
+    case 'mercury': return -0.36 + base + 3.80 * x - 2.73 * x * x + 2.00 * x * x * x;
+    case 'venus':   return -4.29 + base + 0.09 * x + 2.39 * x * x - 0.65 * x * x * x;
+    case 'mars':    return -1.52 + base + 0.016 * i;
+    case 'jupiter': return -9.25 + base + 0.005 * i;
+    case 'saturn': {
+      const se = Math.sin(Math.abs(st.subLat) * D2R);
+      return -8.68 + base + 0.044 * i - 2.60 * se + 1.25 * se * se;
+    }
+    case 'uranus':  return -7.19 + base + 0.0028 * i;
+    case 'neptune': return -6.87 + base;
+  }
+  return 0;
+}
+/* セル数値のアイコン（Material Symbols: height=視直径 / light_mode=等級 / signal_cellular_null=環の傾き） */
+const ICON_SIZE = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M11,17.18V6.82l-0.9,0.9Q9.83,8 9.41,8T8.7,7.7Q8.43,7.43 8.43,7T8.7,6.3l2.6-2.6q0.15-0.15 0.32-0.21T12,3.42t0.38,0.06T12.7,3.7l2.6,2.6q0.28,0.27 0.28,0.69T15.3,7.7Q15,8 14.59,8T13.88,7.7L13,6.82V17.18l0.9-0.9Q14.18,16 14.59,16t0.71,0.3q0.28,0.27 0.28,0.7T15.3,17.7l-2.6,2.6q-0.15,0.15-0.33,0.21T12,20.58t-0.38-0.06T11.3,20.3L8.7,17.7q-0.28-0.27-0.29-0.69T8.7,16.3q0.27-0.28 0.7-0.28t0.7,0.28L11,17.18Z"/></svg>';
+const ICON_MAG = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14.13,14.13Q15,13.25 15,12T14.13,9.88T12,9T9.88,9.88T9,12t0.88,2.13T12,15t2.13-0.88ZM8.46,15.54Q7,14.08 7,12Q7,9.92 8.46,8.46T12,7t3.54,1.46T17,12t-1.46,3.54T12,17q-2.07,0-3.54-1.46ZM2,13q-0.42,0-0.71-0.29Q1,12.43 1,12t0.29-0.71T2,11H4q0.42,0 0.71,0.29T5,12T4.71,12.71T4,13H2Zm18,0q-0.42,0-0.71-0.29Q19,12.43 19,12t0.29-0.71T20,11h2q0.43,0 0.71,0.29T23,12t-0.29,0.71T22,13H20ZM11.29,4.71Q11,4.42 11,4V2q0-0.43 0.29-0.71T12,1t0.71,0.29T13,2V4q0,0.42-0.29,0.71T12,5T11.29,4.71Zm0,18Q11,22.43 11,22V20q0-0.43 0.29-0.71T12,19t0.71,0.29T13,20v2q0,0.43-0.29,0.71T12,23t-0.71-0.29ZM5.65,7.05L4.58,6Q4.28,5.72 4.29,5.3T4.58,4.57q0.3-0.3 0.73-0.3T6,4.57L7.05,5.65q0.27,0.3 0.27,0.7T7.05,7.05T6.36,7.34T5.65,7.05ZM18,19.43l-1.05-1.07q-0.27-0.3-0.27-0.71q0-0.41 0.27-0.69q0.28-0.3 0.69-0.29t0.71,0.29L19.43,18q0.3,0.27 0.29,0.7t-0.29,0.73q-0.3,0.3-0.73,0.3q-0.42,0-0.7-0.3ZM16.95,7.05q-0.3-0.28-0.29-0.69t0.29-0.71L18,4.57q0.28-0.3 0.7-0.29q0.43,0.01 0.73,0.29q0.3,0.3 0.3,0.73q0,0.42-0.3,0.7L18.35,7.05q-0.3,0.27-0.7,0.27t-0.7-0.27ZM4.58,19.43q-0.3-0.3-0.3-0.73T4.58,18l1.08-1.05q0.3-0.27 0.71-0.27t0.69,0.27q0.3,0.28 0.29,0.69T7.05,18.35L6,19.43q-0.27,0.3-0.7,0.29T4.58,19.43ZM12,12Z"/></svg>';
+const ICON_RING = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4.43,22q-0.67,0-0.94-0.61T3.7,20.3L20.3,3.7q0.48-0.48 1.09-0.21T22,4.42V20.5q0,0.63-0.44,1.06T20.5,22H4.43Zm2.4-2H20V6.85L6.83,20Z"/></svg>';
+const ICON_THUMB_UP = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21,8q0.8,0 1.4,0.6T23,10v2q0,0.17-0.05,0.38t-0.1,0.38l-3,7.05q-0.23,0.5-0.75,0.85T18,21H7V8l6-5.95q0.38-0.38 0.89-0.44T14.88,1.8t0.7,0.7t0.1,0.92L14.55,8H21ZM9,8.85V19h9l3-7V10H12l1.35-5.5L9,8.85ZM4,21q-0.82,0-1.41-0.59T2,19V10Q2,9.17 2.59,8.59T4,8H7v2H4v9H7v2H4Zm5-2V8.85V10v2v7Z"/></svg>';
+const ICON_THUMB_DOWN = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3,16q-0.8,0-1.4-0.6T1,14V12q0-0.18 0.05-0.38t0.1-0.38l3-7.05Q4.38,3.7 4.9,3.35T6,3H17V16l-6,5.95q-0.38,0.38-0.89,0.44T9.13,22.2t-0.7-0.7t-0.1-0.93L9.45,16H3Zm12-0.85V5H6L3,12v2h9l-1.35,5.5L15,15.15ZM20,3q0.83,0 1.41,0.59T22,5v9q0,0.82-0.59,1.41T20,16H17V14h3V5H17V3h3ZM15,5V15.15V14V12V5Z"/></svg>';
 /* --- セルのラベル --- */
 const bgGrid = $('bgGrid'), labelGrid = $('labelGrid');
 const cellEls = {};
 ORDER.forEach(key => {
   const bg = document.createElement('div'); bg.className = 'cellbg'; bgGrid.appendChild(bg);
   const c = document.createElement('div'); c.className = 'cell' + (key===state.selected ? ' sel' : '');
-  c.innerHTML = '<div class="nm">' + BODIES[key].name + '</div><div class="dt"></div>';
+  c.innerHTML = '<div class="nm">' + BODIES[key].name + '</div><div class="badge"></div><div class="dt"></div>';
   labelGrid.appendChild(c); cellEls[key] = c;
 });
 /* --- ドック: 天体チップと選択 --- */
@@ -577,6 +621,7 @@ function renderDetail(){
   let html = '<span class="who">' + BODIES[key].name + '</span>';
   html += '<span class="stat">距離 <b>' + fmtDist(key, st) + '</b></span>';
   html += '<span class="stat">視直径 <b>' + fmtDiam(st.diamArcsec) + '</b></span>';
+  html += '<span class="stat">等級 <b>' + fmtMag(bodyMag(key, st)) + '</b></span>';
   if (key !== 'sun'){
     html += '<span class="stat">輝面比 <b>' + Math.round(st.illum*100) + '%</b></span>';
     html += '<span class="stat">太陽からの離角 <b>' + st.elong.toFixed(1) + '°</b></span>';
@@ -586,30 +631,92 @@ function renderDetail(){
   $('readout').innerHTML = html;
   fitDock();
 }
-/* --- セル内数値 --- */
+/* --- 観測の好機／不適の判定（定義はNotion「観測好機とは」） --- */
+const OBS_LAT = 35.68, OBS_LON = 139.69; // 高度判定の基準地（東京付近）
+function eclToEq(lon, lat){
+  const eps = 23.4392911 * D2R, lo = lon * D2R, la = lat * D2R, cl = Math.cos(la);
+  const x = cl * Math.cos(lo), y = cl * Math.sin(lo), z = Math.sin(la);
+  const y2 = y * Math.cos(eps) - z * Math.sin(eps), z2 = y * Math.sin(eps) + z * Math.cos(eps);
+  return { ra: rev(Math.atan2(y2, x) * R2D), dec: Math.asin(Math.max(-1, Math.min(1, z2))) * R2D };
+}
+function gmstDeg(date){
+  const jd = date.getTime() / 86400000 + 2440587.5, T = (jd - 2451545) / 36525;
+  return rev(280.46061837 + 360.98564736629 * (jd - 2451545) + 0.000387933 * T * T);
+}
+/* 日没時（isSunset=true）または日の出時における、その天体の高度（°） */
+function altAtSunEvent(key, date, isSunset){
+  const sunEq = eclToEq(bodyState('sun', date).geoLon, 0);
+  const phi = OBS_LAT * D2R, dec = sunEq.dec * D2R;
+  const cosH = (Math.sin(-0.583 * D2R) - Math.sin(phi) * Math.sin(dec)) / (Math.cos(phi) * Math.cos(dec));
+  if (cosH < -1 || cosH > 1) return -90;
+  const H = Math.acos(cosH) * R2D;
+  const lstTarget = sunEq.ra + (isSunset ? H : -H);
+  const dLst = rev(lstTarget - (gmstDeg(date) + OBS_LON) + 180) - 180;
+  const t2 = new Date(date.getTime() + dLst / 15.0410686 * 3600000);
+  const bst = bodyState(key, t2);
+  const eq = eclToEq(bst.geoLon, bst.geoLat);
+  const Ha = (gmstDeg(t2) + OBS_LON - eq.ra) * D2R, dc = eq.dec * D2R;
+  return Math.asin(Math.sin(phi) * Math.sin(dc) + Math.cos(phi) * Math.cos(dc) * Math.cos(Ha)) * R2D;
+}
+function observeStatus(key, date, st, states){
+  if (key === 'sun' || key === 'moon') return '';
+  const elong = st.elong;
+  if (key === 'mercury'){
+    if (elong < 10) return 'bad';
+    if (elong >= 20){
+      const alt = Math.max(altAtSunEvent('mercury', date, true), altAtSunEvent('mercury', date, false));
+      if (alt >= 8) return 'good';
+    }
+    return '';
+  }
+  if (key === 'venus'){
+    if (elong < 10) return 'bad';
+    return elong >= 30 ? 'good' : '';
+  }
+  if (key === 'mars'){
+    if (elong < 30 && st.diamArcsec <= state.minDiam.mars * 1.2) return 'bad';
+    if (elong >= 90 && st.diamArcsec >= state.maxDiam.mars * 0.70) return 'good';
+    return '';
+  }
+  /* 木星・土星・天王星・海王星 */
+  if (elong < 30) return 'bad';
+  return elong >= 120 ? 'good' : '';
+}
+/* --- セル内数値とバッジ --- */
+const badgeState = {};
 function renderCellData(){
   const date = dateOf();
+  const states = {};
+  ORDER.forEach(key => { states[key] = bodyState(key, date); });
   ORDER.forEach(key => {
-    const st = bodyState(key, date);
-    let line2;
-    if (key === 'sun') line2 = st.distAU.toFixed(3) + ' AU';
-    else if (BODIES[key].giant) line2 = '環 ' + signed(st.subLat, 1);
-    else line2 = '輝面比 ' + Math.round(st.illum*100) + '%';
-    cellEls[key].querySelector('.dt').innerHTML =
-      '視直径 <b>' + fmtDiam(st.diamArcsec) + '</b><br />' + line2;
+    const st = states[key];
+    let rows = '<div class="row">' + ICON_SIZE + '<b>' + fmtDiam(st.diamArcsec) + '</b></div>';
+    rows += '<div class="row">' + ICON_MAG + '<b>' + fmtMag(bodyMag(key, st)) + '</b>';
+    if (BODIES[key].giant) rows += '<span class="pair">' + ICON_RING + '<b>' + signed(st.subLat, 1) + '</b></span>';
+    rows += '</div>';
+    cellEls[key].querySelector('.dt').innerHTML = rows;
+    const status = observeStatus(key, date, st, states);
+    if (badgeState[key] !== status){
+      badgeState[key] = status;
+      const b = cellEls[key].querySelector('.badge');
+      b.className = 'badge' + (status ? ' ' + status : '');
+      b.innerHTML = status === 'good' ? ICON_THUMB_UP : status === 'bad' ? ICON_THUMB_DOWN : '';
+      b.setAttribute('aria-label', status === 'good' ? '観測好機' : status === 'bad' ? '観測不適' : '');
+    }
   });
 }
 /* --- 年間最大視直径 --- */
 function computeYearMax(){
-  state.maxDiam = {}; state.maxDate = {};
+  state.maxDiam = {}; state.minDiam = {}; state.maxDate = {};
   const days = (state.year % 4 === 0 && (state.year % 100 !== 0 || state.year % 400 === 0)) ? 366 : 365;
   ORDER.forEach(key => {
-    let best = 0, bestDay = 0;
+    let best = 0, bestDay = 0, worst = Infinity;
     for (let d = 0; d < days; d += 1){
       const st = bodyState(key, new Date(Date.UTC(state.year, 0, 1) + d*86400000));
       if (st.diamArcsec > best){ best = st.diamArcsec; bestDay = d; }
+      if (st.diamArcsec < worst) worst = st.diamArcsec;
     }
-    state.maxDiam[key] = best; state.maxDate[key] = bestDay;
+    state.maxDiam[key] = best; state.minDiam[key] = worst; state.maxDate[key] = bestDay;
   });
   state.daysInYear = days;
 }
