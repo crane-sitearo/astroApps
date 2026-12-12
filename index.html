@@ -19,11 +19,20 @@
   h1 { font-size: 28px; font-weight: 900; margin: 8px 0 6px; letter-spacing: .02em; }
   p.lead { color: #9aa7bd; font-size: 14px; line-height: 1.7; margin: 0 0 26px; }
   a.card {
-    display: block; text-decoration: none; color: inherit;
-    border: 1px solid #26314a; border-radius: 14px; padding: 18px 18px 16px;
+    display: flex; gap: 14px; align-items: flex-start;
+    text-decoration: none; color: inherit;
+    border: 1px solid #26314a; border-radius: 14px; padding: 16px 18px 14px;
     margin-bottom: 14px; background: #0c1322;
   }
   a.card:active { background: #111b30; }
+  .card .icon {
+    flex: 0 0 auto; width: 54px; height: 54px; border-radius: 13px;
+    background: linear-gradient(145deg, #16233d, #0a101f);
+    border: 1px solid #2c3a58;
+    display: flex; align-items: center; justify-content: center;
+  }
+  .card .icon svg { width: 34px; height: 34px; }
+  .card .body { flex: 1 1 auto; min-width: 0; }
   .card .name { font-size: 19px; font-weight: 700; color: #e9b949; }
   .card .desc { font-size: 13px; color: #9aa7bd; line-height: 1.65; margin-top: 6px; }
   .card .go { font-size: 12px; color: #6f7f9c; margin-top: 10px; }
@@ -34,44 +43,68 @@
   <h1>astro-apps</h1>
   <p class="lead">ブラウザの中で計算する天文アプリ置き場。サーバー処理のない静的ページだけでできています。</p>
   <a class="card" href="planetGuide/">
+    <div class="icon"><svg viewBox="0 0 48 48" stroke="#e9b949" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="M6 32h36"/><path d="M14 32a10 10 0 0 1 20 0"/><path d="M24 12V6M20 9l4-3 4 3"/></svg></div>
+    <div class="body">
     <div class="name">水星の出没図</div>
     <div class="desc">2027年1〜3月・東京。水星の出と入り、日出・日没と天文薄明、現象と10日ごとの位相円盤を1枚に。</div>
     <div class="go">planetGuide/ →</div>
+    </div>
   </a>
   <a class="card" href="venus/">
+    <div class="icon"><svg viewBox="0 0 48 48" stroke="#e9b949" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"><circle cx="24" cy="19" r="10"/><path d="M24 29v11M17 35h14"/></svg></div>
+    <div class="body">
     <div class="name">金星共軌道ビューア</div>
     <div class="desc">金星と同じ周期で太陽を回る共軌道天体21個を、太陽中心の慣性系と金星中心の回転系で眺める。</div>
     <div class="go">venus/ →</div>
+    </div>
   </a>
   <a class="card" href="binary/">
+    <div class="icon"><svg viewBox="0 0 48 48" stroke="#e9b949" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"><ellipse cx="24" cy="24" rx="19" ry="8" transform="rotate(-18 24 24)"/><circle cx="17" cy="27" r="4.5" fill="#e9b949" stroke="none"/><circle cx="32" cy="20" r="3" fill="#e9b949" stroke="none"/></svg></div>
+    <div class="body">
     <div class="name">連星ビューア</div>
     <div class="desc">連星系の軌道運動を眺めるビューア。プリセットの星系から選んで再生できる。</div>
     <div class="go">binary/ →</div>
+    </div>
   </a>
   <a class="card" href="saturnRing/">
+    <div class="icon"><svg viewBox="0 0 48 48" stroke="#e9b949" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"><circle cx="24" cy="24" r="9"/><ellipse cx="24" cy="24" rx="20" ry="6" transform="rotate(-14 24 24)"/></svg></div>
+    <div class="body">
     <div class="name">土星の環の傾き</div>
     <div class="desc">1995〜2045年、地球から見た土星の環の開き具合の変化を再生する。環の消失（環平面通過）の時期も分かる。</div>
     <div class="go">saturnRing/ →</div>
+    </div>
   </a>
   <a class="card" href="probes/">
+    <div class="icon"><svg viewBox="0 0 48 48" stroke="#e9b949" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"><rect x="20" y="20" width="9" height="9" rx="1.5"/><path d="M20 22l-9-4M20 27l-9 1M29 22l9-4M29 27l9 1"/><path d="M11 18l-1 11M38 18l1 11" stroke-width="1.4"/><path d="M24 29v6M20 39l4-4 4 4"/></svg></div>
+    <div class="body">
     <div class="name">惑星探査機 距離ランキング</div>
     <div class="desc">地球からの距離で惑星探査機を並べたランキング。2035年までの軌道計算で、順位の入れ替わりを再生できる。</div>
     <div class="go">probes/ →</div>
+    </div>
   </a>
   <a class="card" href="timelapse/">
+    <div class="icon"><svg viewBox="0 0 48 48" stroke="#e9b949" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="M24 5c5 5 8 11 8 18l-8 9-8-9c0-7 3-13 8-18z"/><circle cx="24" cy="19" r="3.5"/><path d="M16 27c-3 1-5 5-5 8 3 0 6-1 8-3M32 27c3 1 5 5 5 8-3 0-6-1-8-3"/></svg></div>
+    <div class="body">
     <div class="name">打ち上げタイムラプス</div>
     <div class="desc">1957〜2026年の全打ち上げを地球から見たタイムラプスで再生する。</div>
     <div class="go">timelapse/ →</div>
+    </div>
   </a>
   <a class="card" href="lunarLibration/">
+    <div class="icon"><svg viewBox="0 0 48 48" stroke="#e9b949" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="M31 7a17 17 0 1 0 10 24A13.5 13.5 0 0 1 31 7z"/><path d="M8 12l-3-3M8 12l1 4" stroke-width="1.6"/></svg></div>
+    <div class="body">
     <div class="name">月の秤動（Lunar Libration）</div>
     <div class="desc">月の秤動で月の縁がゆらぎ、裏側が少しだけのぞく様子をアニメーションで再生する。月齢・距離の変化のグラフ付き。</div>
     <div class="go">lunarLibration/ →</div>
+    </div>
   </a>
   <a class="card" href="lunarX/">
+    <div class="icon"><svg viewBox="0 0 48 48" stroke="#e9b949" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"><circle cx="24" cy="24" r="17"/><path d="M18 18l12 12M30 18L18 30" stroke-width="2.4"/></svg></div>
+    <div class="body">
     <div class="name">月面X</div>
     <div class="desc">欠け際のクレーターの影がX字に浮かび上がる「月面X」が見える様子を、NASAの月地形データと太陽方向のライブ計算でアニメーション表示する。発生する回を一覧から選べる。</div>
     <div class="go">lunarX/ →</div>
+    </div>
   </a>
 </main>
 </body>
