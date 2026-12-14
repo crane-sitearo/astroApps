@@ -97,6 +97,16 @@
       }
       #detailPoints { margin: 5px 0 0; font-size: 13px; line-height: 1.55; }
       #detailSpecs { margin: 3px 0 0; font-size: 12px; color: var(--ink-dim); }
+      #detailActions { margin-top: 10px; display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+      #detailActions[hidden] { display: none; }
+      .dact {
+        min-height: 40px; padding: 0 16px; border-radius: 999px;
+        font-size: 13.5px; font-weight: 700; line-height: 1;
+        display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+      }
+      .dact[hidden] { display: none; }
+      #jumpCaptureBtn { background: var(--accent); color: var(--accent-ink); border: 1px solid var(--accent); }
+      #nowBtnDetail { background: transparent; color: var(--ink); border: 1px solid var(--line); }
       #detailClose {
         flex: 0 0 auto; width: 36px; height: 36px; border-radius: 50%;
         border: 1px solid var(--line); font-size: 15px; line-height: 1;
@@ -119,6 +129,18 @@
       }
       #captureBar[hidden] { display: none; }
       #captureBar .cdot { width: 10px; height: 10px; border-radius: 50%; flex: 0 0 auto; }
+      #returnBar {
+        display: flex; align-items: center; gap: 8px; flex-wrap: wrap;
+        padding: 0 4px;
+      }
+      #returnBar[hidden] { display: none; }
+      #returnBar .rlabel { font-size: 12px; color: var(--ink-dim); font-weight: 600; }
+      #returnNowBtn {
+        min-height: 36px; padding: 0 14px; border-radius: 999px;
+        border: 1px solid var(--line); background: var(--panel);
+        font-size: 13px; font-weight: 700; line-height: 1;
+        display: inline-flex; align-items: center; justify-content: center;
+      }
       #playBtn {
         width: 46px; height: 46px; flex: 0 0 auto; border-radius: 50%;
         border: 1px solid var(--line); display: grid; place-items: center;
@@ -229,6 +251,10 @@
           </div>
           <p id="detailPoints"></p>
           <p id="detailSpecs"></p>
+          <div id="detailActions" hidden>
+            <button id="jumpCaptureBtn" class="dact" type="button">捕獲期間へ移動</button>
+            <button id="nowBtnDetail" class="dact" type="button" hidden>現在へ戻る</button>
+          </div>
         </div>
         <button id="detailClose" aria-label="詳細を閉じる">✕</button>
       </section>
@@ -236,6 +262,10 @@
 
     <footer id="dock">
       <div id="captureBar" hidden></div>
+      <div id="returnBar" hidden>
+        <span class="rlabel">過去の期間を表示中</span>
+        <button id="returnNowBtn" type="button">現在へ戻る</button>
+      </div>
       <div class="row">
         <button id="playBtn" aria-label="再生・一時停止"></button>
         <input type="range" id="speedSlider" min="0" max="4" step="1" value="1" aria-label="再生速度" />
@@ -789,11 +819,21 @@
         var str = d.getUTCFullYear() + "." + pad2(d.getUTCMonth() + 1) + "." + pad2(d.getUTCDate());
         if (str !== lastDateStr) { dateEl.textContent = str; lastDateStr = str; }
         refreshCaptureBar();
+        refreshReturnBar();
       }
 
       /* banner in the dock naming any mini-moon currently inside its
          capture period ("衛星期間中"); hidden at all other times */
       var captureBar = document.getElementById("captureBar");
+      var returnBar = document.getElementById("returnBar");
+      var lastReturnAway = null;
+      function refreshReturnBar() {
+        var away = Math.abs(simT) > 0.02;
+        if (away === lastReturnAway) return;
+        lastReturnAway = away;
+        if (returnBar) returnBar.hidden = !away;
+        if (typeof currentDetail !== "undefined" && currentDetail) openDetail(currentDetail);
+      }
       var lastCaptureKey = "\0";
       function refreshCaptureBar() {
         var act = [];
@@ -976,8 +1016,51 @@
       var detailTag = document.getElementById("detailTag");
       var detailPoints = document.getElementById("detailPoints");
       var detailSpecs = document.getElementById("detailSpecs");
+      var detailActions = document.getElementById("detailActions");
+      var jumpCaptureBtn = document.getElementById("jumpCaptureBtn");
+      var nowBtnDetail = document.getElementById("nowBtnDetail");
       var hintEl = document.getElementById("hint");
       var currentDetail = null;
+      function bodyById(id) {
+        for (var i = 0; i < BODIES.length; i++) if (BODIES[i].id === id) return BODIES[i];
+        return null;
+      }
+      /* Jump the simulation clock to an arbitrary time. Flip (resonance)
+         bodies are stateful, so their state is rebuilt by stepping from
+         the epoch (t=0, 2026-01-01) to the target; mini-moons use the
+         closed-form Kepler propagation and land exactly. Trail history
+         is cleared so no future trail is drawn after a backward jump. */
+      function jumpToTime(targetT) {
+        BODIES.forEach(function (b) {
+          if (b.flip) b.state = { M: b.M0, aCur: 1 + b.flip.delta };
+        });
+        trailHist = [];
+        if (targetT !== 0) {
+          var steps = Math.max(1, Math.ceil(Math.abs(targetT) / 0.005));
+          var h = targetT / steps;
+          var cur = 0;
+          for (var s = 0; s < steps; s++) {
+            cur += h;
+            for (var i = 0; i < BODIES.length; i++) {
+              if (BODIES[i].flip) stepFlipBody(BODIES[i], h, cur);
+            }
+          }
+        }
+        simT = targetT;
+        pushHistory();
+        lastCaptureKey = "\0";
+        lastReturnAway = null;
+        updateDate();
+        if (currentDetail) openDetail(currentDetail);
+      }
+      function jumpToCapture(body) {
+        if (!body || !body.capture) return;
+        var span = body.capture.end - body.capture.start;
+        var offset = Math.min(0.02, span * 0.1);
+        if (!(offset > 0)) offset = 0;
+        jumpToTime(body.capture.start + offset);
+      }
+      function returnToNow() { jumpToTime(0); }
       function openDetail(id) {
         var info = id === "lagrange" ? LAGRANGE_INFO : null;
         if (!info) { for (var i = 0; i < BODIES.length; i++) if (BODIES[i].id === id) info = BODIES[i]; }
@@ -989,11 +1072,30 @@
           ? " 現在のシミュレーション日付は捕獲期間（" + info.capture.label + "）の中にあり、この期間、この天体は地球の衛星だった。"
           : "");
         detailSpecs.textContent = info.specs;
+        var hasCapture = !!info.capture;
+        var awayFromNow = Math.abs(simT) > 0.02;
+        if (hasCapture || awayFromNow) {
+          detailActions.hidden = false;
+          jumpCaptureBtn.hidden = !hasCapture;
+          if (hasCapture) {
+            jumpCaptureBtn.textContent = "捕獲期間へ移動";
+            jumpCaptureBtn.setAttribute("aria-label", info.name + "の捕獲期間（" + info.capture.label + "）へ移動");
+          }
+          nowBtnDetail.hidden = !awayFromNow;
+        } else {
+          detailActions.hidden = true;
+        }
         detailEl.hidden = false;
         hintEl.style.opacity = "0";
       }
       function closeDetail() { detailEl.hidden = true; currentDetail = null; }
       document.getElementById("detailClose").addEventListener("click", closeDetail);
+      jumpCaptureBtn.addEventListener("click", function () {
+        if (!currentDetail) return;
+        jumpToCapture(bodyById(currentDetail));
+      });
+      nowBtnDetail.addEventListener("click", function () { returnToNow(); });
+      document.getElementById("returnNowBtn").addEventListener("click", function () { returnToNow(); });
 
       /* ---- canvas gestures: 1-finger pan, 2-finger pinch, tap, double-tap reset ----
          Tap is only recognised when the total movement stays small, so a
