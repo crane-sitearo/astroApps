@@ -54,7 +54,8 @@
 
       /* ---------- stage ---------- */
       #stage { position: relative; flex: 1 1 auto; min-height: 0; }
-      #view { position: absolute; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; }
+      #view { position: absolute; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; cursor: grab; }
+      #view:active { cursor: grabbing; }
       #stageCaption {
         position: absolute; top: 10px; left: 12px;
         font-size: 11px; letter-spacing: 0.04em; color: var(--ink-dim);
@@ -219,7 +220,7 @@
         <button id="zoomIn" aria-label="拡大">＋</button>
         <button id="zoomOut" aria-label="縮小">−</button>
       </div>
-      <div id="hint">天体（丸印）をタップすると詳細が出ます</div>
+      <div id="hint">ドラッグで移動 ・ ピンチで拡大／天体タップで詳細 ・ ダブルタップでリセット</div>
       <section id="detail" hidden aria-live="polite">
         <div id="detailBody">
           <div id="detailHead">
@@ -528,6 +529,8 @@
       var speedIdx = 1;
       var frameMode = "rot"; // "rot" | "inert"
       var zoom = 1;
+      var MIN_ZOOM = 0.5, MAX_ZOOM = 3.2;
+      var panX = 0, panY = 0; // screen-pixel offset of the view centre from the stage centre
       var showLagrange = true;
       var trailHist = []; // {t, thE, pos: {id:[x,y]}}
       var HIST_CAP = 1600;
@@ -567,7 +570,7 @@
         var g = trailCanvas.getContext("2d");
         g.setTransform(DPR, 0, 0, DPR, 0, 0);
         g.clearRect(0, 0, W, H);
-        var cx = W / 2, cy = H / 2;
+        var cx = W / 2 + panX, cy = H / 2 + panY;
         var scale = (Math.min(W, H) / 2) / 1.72 * zoom;
         function ts(p) { return [cx + p[0] * scale, cy - p[1] * scale]; }
         if (frameMode === "rot") {
@@ -608,7 +611,7 @@
         var pal = palette();
         ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
         ctx.clearRect(0, 0, W, H);
-        var cx = W / 2, cy = H / 2;
+        var cx = W / 2 + panX, cy = H / 2 + panY;
         var scale = (Math.min(W, H) / 2) / 1.72 * zoom;
         var thE = earthAngleAt(simT);
         var rotA = frameMode === "rot" ? -thE : 0;
@@ -633,11 +636,12 @@
         // don't read as bodies co-orbiting inside the solar system.
         ctx.fillStyle = pal.star;
         var starR = Math.max(W, H) * 0.72;
+        var starCx = W / 2, starCy = H / 2;
         for (var i = 0; i < stars.length; i++) {
           var st = stars[i];
           var ang = st.a;
           ctx.globalAlpha = st.al;
-          ctx.fillRect(cx + Math.cos(ang) * st.r * starR, cy - Math.sin(ang) * st.r * starR, st.s, st.s);
+          ctx.fillRect(starCx + Math.cos(ang) * st.r * starR, starCy - Math.sin(ang) * st.r * starR, st.s, st.s);
         }
         ctx.globalAlpha = 1;
 
@@ -875,8 +879,23 @@
       frameRot.addEventListener("click", function () { setFrame("rot"); });
       frameInert.addEventListener("click", function () { setFrame("inert"); });
 
-      document.getElementById("zoomIn").addEventListener("click", function () { zoom = Math.min(zoom * 1.3, 3.2); buildTrailLayer(); });
-      document.getElementById("zoomOut").addEventListener("click", function () { zoom = Math.max(zoom / 1.3, 0.5); buildTrailLayer(); });
+      function clampZoom(z) { return Math.max(MIN_ZOOM, Math.min(MAX_ZOOM, z)); }
+      function resetView() { zoom = 1; panX = 0; panY = 0; buildTrailLayer(); }
+      // Zoom around an arbitrary screen point (keeps the world point under it fixed)
+      function zoomAt(mx, my, factor) {
+        var oldZoom = zoom;
+        var newZoom = clampZoom(oldZoom * factor);
+        var eff = newZoom / oldZoom;
+        if (eff === 1) return;
+        var cx = W / 2 + panX, cy = H / 2 + panY;
+        var ncx = mx - (mx - cx) * eff;
+        var ncy = my + (cy - my) * eff;
+        panX = ncx - W / 2; panY = ncy - H / 2;
+        zoom = newZoom;
+        buildTrailLayer();
+      }
+      document.getElementById("zoomIn").addEventListener("click", function () { zoom = clampZoom(zoom * 1.3); buildTrailLayer(); });
+      document.getElementById("zoomOut").addEventListener("click", function () { zoom = clampZoom(zoom / 1.3); buildTrailLayer(); });
 
       /* body picker sheet (opened from the dock's 天体 button) */
       var bodyBtn = document.getElementById("bodyBtn");
@@ -976,10 +995,13 @@
       function closeDetail() { detailEl.hidden = true; currentDetail = null; }
       document.getElementById("detailClose").addEventListener("click", closeDetail);
 
-      /* canvas tap -> nearest body / L point */
-      canvas.addEventListener("pointerdown", function (ev) {
-        var rect = canvas.getBoundingClientRect();
-        var x = ev.clientX - rect.left, y = ev.clientY - rect.top;
+      /* ---- canvas gestures: 1-finger pan, 2-finger pinch, tap, double-tap reset ----
+         Tap is only recognised when the total movement stays small, so a
+         drag / swipe never opens the detail strip by accident. Pan and
+         pinch update panX/panY/zoom, which draw() and buildTrailLayer()
+         both use as the view centre/scale — so they work identically in
+         the rotating and inertial frames. */
+      function handleTapAt(x, y) {
         var best = null, bestD = 30;
         BODIES.forEach(function (b) {
           if (!b.visible || !screenPos[b.id]) return;
@@ -993,6 +1015,133 @@
           }
         }
         if (best) openDetail(best);
+      }
+
+      var activePtrs = {}; // pointerId -> {x, y}
+      var ptrCount = 0;
+      var gMode = null; // "maybeTap" | "pan" | "pinch"
+      var gStartX = 0, gStartY = 0, gLastX = 0, gLastY = 0;
+      var gMoved = false;
+      var pinchPrevDist = 0, pinchPrevMidX = 0, pinchPrevMidY = 0;
+      var lastTapTime = 0, lastTapX = 0, lastTapY = 0;
+      var TAP_SLOP = 8; // px — below this a press still counts as a tap
+
+      function localPos(ev) {
+        var rect = canvas.getBoundingClientRect();
+        return { x: ev.clientX - rect.left, y: ev.clientY - rect.top };
+      }
+      function pinchStats() {
+        var pts = [];
+        for (var k in activePtrs) pts.push(activePtrs[k]);
+        if (pts.length < 2) return null;
+        var dx = pts[1].x - pts[0].x, dy = pts[1].y - pts[0].y;
+        return { dist: Math.hypot(dx, dy), mx: (pts[0].x + pts[1].x) / 2, my: (pts[0].y + pts[1].y) / 2 };
+      }
+
+      canvas.addEventListener("pointerdown", function (ev) {
+        ev.preventDefault();
+        try { canvas.setPointerCapture(ev.pointerId); } catch (e) {}
+        var p = localPos(ev);
+        activePtrs[ev.pointerId] = p;
+        ptrCount++;
+        if (ptrCount === 1) {
+          gMode = "maybeTap";
+          gStartX = gLastX = p.x; gStartY = gLastY = p.y;
+          gMoved = false;
+        } else if (ptrCount === 2) {
+          gMode = "pinch";
+          gMoved = true; // a pinch never ends as a tap
+          var st = pinchStats();
+          if (st) { pinchPrevDist = st.dist; pinchPrevMidX = st.mx; pinchPrevMidY = st.my; }
+        }
+      });
+
+      canvas.addEventListener("pointermove", function (ev) {
+        if (!activePtrs[ev.pointerId]) return;
+        var p = localPos(ev);
+        var prev = activePtrs[ev.pointerId];
+        activePtrs[ev.pointerId] = p;
+        if (gMode === "pinch" && ptrCount >= 2) {
+          var st = pinchStats();
+          if (!st) return;
+          // 1) follow the midpoint (pan component of the pinch)
+          var dmx = st.mx - pinchPrevMidX, dmy = st.my - pinchPrevMidY;
+          if (dmx || dmy) { panX += dmx; panY += dmy; }
+          // 2) zoom around the (new) midpoint
+          if (pinchPrevDist > 0 && st.dist > 0) {
+            var oldZoom = zoom;
+            var newZoom = clampZoom(oldZoom * (st.dist / pinchPrevDist));
+            var eff = newZoom / oldZoom;
+            if (eff !== 1) {
+              var cx = W / 2 + panX, cy = H / 2 + panY;
+              panX = (st.mx - (st.mx - cx) * eff) - W / 2;
+              panY = (st.my + (cy - st.my) * eff) - H / 2;
+              zoom = newZoom;
+            }
+          }
+          pinchPrevDist = st.dist; pinchPrevMidX = st.mx; pinchPrevMidY = st.my;
+          buildTrailLayer();
+        } else if (ptrCount === 1 && (gMode === "maybeTap" || gMode === "pan")) {
+          var dx = p.x - gLastX, dy = p.y - gLastY;
+          var total = Math.hypot(p.x - gStartX, p.y - gStartY);
+          if (total > TAP_SLOP) { gMode = "pan"; gMoved = true; }
+          if (gMode === "pan" && (dx || dy)) {
+            panX += dx; panY += dy;
+            buildTrailLayer();
+          }
+          gLastX = p.x; gLastY = p.y;
+          void prev;
+        }
+      });
+
+      function endPointer(ev) {
+        var wasPtr = activePtrs[ev.pointerId];
+        var p = wasPtr ? { x: wasPtr.x, y: wasPtr.y } : localPos(ev);
+        delete activePtrs[ev.pointerId];
+        if (ptrCount > 0) ptrCount--;
+        if (gMode === "pinch") {
+          // dropping from 2 fingers to 1: re-anchor so the remaining
+          // finger does not jump the view, and never becomes a tap
+          if (ptrCount === 1) {
+            var rest = null;
+            for (var k in activePtrs) rest = activePtrs[k];
+            if (rest) { gStartX = gLastX = rest.x; gStartY = gLastY = rest.y; gMode = "pan"; gMoved = true; }
+          } else if (ptrCount === 0) { gMode = null; }
+          return;
+        }
+        if (ptrCount === 0) {
+          var wasTap = (gMode === "maybeTap" && !gMoved &&
+            Math.hypot(p.x - gStartX, p.y - gStartY) <= TAP_SLOP);
+          gMode = null;
+          if (wasTap && ev.type === "pointerup") {
+            var now = Date.now();
+            var isDouble = (now - lastTapTime < 350) &&
+              Math.hypot(p.x - lastTapX, p.y - lastTapY) < 48;
+            if (isDouble) {
+              lastTapTime = 0;
+              resetView();
+            } else {
+              lastTapTime = now; lastTapX = p.x; lastTapY = p.y;
+              handleTapAt(p.x, p.y);
+            }
+          }
+        }
+      }
+      canvas.addEventListener("pointerup", endPointer);
+      canvas.addEventListener("pointercancel", endPointer);
+
+      // mouse wheel zoom (desktop companion to pinch), centred on the cursor
+      canvas.addEventListener("wheel", function (ev) {
+        ev.preventDefault();
+        var p = localPos(ev);
+        var factor = Math.exp(-ev.deltaY * 0.0015);
+        zoomAt(p.x, p.y, factor);
+      }, { passive: false });
+
+      // native double-click as an extra reset path on desktop
+      canvas.addEventListener("dblclick", function (ev) {
+        ev.preventDefault();
+        resetView();
       });
 
       document.addEventListener("keydown", function (ev) {
