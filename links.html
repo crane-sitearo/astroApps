@@ -83,8 +83,7 @@ function renderIndex() {
 function renderArticle(a) {
   document.title = `${a.series} ${jdate(a.date)} | StarsOnPalm`;
   let h = `<a class="back" href="#/">← 記事一覧</a>
-  <h1>${esc(a.series)} ${jdate(a.date)}</h1>
-  <p class="sub">${esc(a.video)} で紹介したアプリです（${a.apps.length}件）。</p>`;
+  <h1>${esc(a.series)} ${jdate(a.date)}</h1>`;
   for (const app of a.apps) {
     const btns = app.btns.map(b => `<a class="btn${b.gp ? ' gp' : ''}" href="${b.url}">${esc(b.label)}</a>`).join('');
     h += `<div class="app">
