@@ -673,6 +673,13 @@
       function lamSun(date) { var v = A.HelioVector(A.Body.Earth, date); return lamFromVec(-v.x, -v.y, -v.z); }
       function wrapPi(a) { while (a > Math.PI) a -= 2 * Math.PI; while (a < -Math.PI) a += 2 * Math.PI; return a; }
       function dlam(date) { return wrapPi(lamMerc(date) - lamSun(date)); }
+      // Almanac (Tenmon Nenkan) phenomena are defined in right ascension,
+      // not ecliptic longitude: conjunction / opposition = RA difference
+      // 0h / 12h, quadrature = RA difference 6h, stationary = stationary
+      // in RA. raSun/raMerc return apparent RA in radians.
+      function raMerc(date) { return A.Equator(MERC, date, OBS, true, true).ra * Math.PI / 12; }
+      function raSun(date) { return A.Equator(SUN, date, OBS, true, true).ra * Math.PI / 12; }
+      function dra(date) { return wrapPi(raMerc(date) - raSun(date)); }
       function geoDist(date) { var v = A.GeoVector(MERC, date, true); return Math.sqrt(v.x * v.x + v.y * v.y + v.z * v.z); }
       function bisect(fn, aMs, bMs, fa) {
         var a = aMs, b = bMs, f0 = fa;
@@ -691,12 +698,12 @@
       (function () {
         var prev = null, prevMs = 0;
         for (var ms = SCAN_START; ms <= SCAN_END; ms += SCAN_STEP) {
-          var v = dlam(new Date(ms));
+          var v = dra(new Date(ms));
           if (prev !== null && ((prev < 0 && v >= 0) || (prev > 0 && v <= 0))) {
-            var ct = bisect(dlam, prevMs, ms, prev);
-            // for an outer planet the wrapped longitude difference also flips
+            var ct = bisect(dra, prevMs, ms, prev);
+            // for an outer planet the wrapped RA difference also flips
             // sign at opposition (the +-180deg jump); that is not a conjunction
-            if (Math.abs(dlam(new Date(ct))) < Math.PI / 2) {
+            if (Math.abs(dra(new Date(ct))) < Math.PI / 2) {
               var inferior = geoDist(new Date(ct)) < 1.0;
               conjsAll.push({ ms: ct, key: dateKey(ct), inferior: inferior });
               if (inYear(ct)) phenomena.push({ ms: ct, key: dateKey(ct), kind: IS_OUTER ? '合' : (inferior ? '内合' : '外合'),
@@ -715,11 +722,11 @@
       var boundsAll = []; // conjunctions + oppositions, time-sorted — outer planets only
       if (IS_OUTER) {
         (function () {
-          function gOpp(date) { return wrapPi(dlam(date) - Math.PI); }
-          var v0 = dlam(new Date(SCAN_START));
+          function gOpp(date) { return wrapPi(dra(date) - Math.PI); }
+          var v0 = dra(new Date(SCAN_START));
           var unw = v0, prevUnw = v0, prevRaw = v0, prevMs = SCAN_START;
           for (var ms = SCAN_START + SCAN_STEP; ms <= SCAN_END; ms += SCAN_STEP) {
-            var v = dlam(new Date(ms));
+            var v = dra(new Date(ms));
             unw += wrapPi(v - prevRaw);
             var lo = Math.min(prevUnw, unw), hi = Math.max(prevUnw, unw);
             for (var kk = Math.floor(lo / Math.PI) + 1; kk * Math.PI < hi; kk++) {
@@ -733,22 +740,32 @@
             prevUnw = unw; prevRaw = v; prevMs = ms;
           }
         })();
-        // quadratures: elongation crossing 90 degrees, east or west of the Sun
+        // quadratures: RA difference crossing 6h (90 degrees), east or west
+        // of the Sun (almanac definition). wrapPi() also jumps at the
+        // opposite quadrature, so each candidate is verified against its
+        // own target before being accepted.
         (function () {
-          function elongM90(date) { return A.Elongation(MERC, date).elongation - 90; }
-          var qPrev = null, qPrevMs = 0;
+          function qEast(date) { return wrapPi(dra(date) - Math.PI / 2); }
+          function qWest(date) { return wrapPi(dra(date) + Math.PI / 2); }
+          var qPrevE = null, qPrevW = null, qPrevMs = 0;
           for (var qms = SCAN_START; qms <= SCAN_END; qms += SCAN_STEP) {
-            var qv = elongM90(new Date(qms));
-            if (qPrev !== null && ((qPrev < 0 && qv >= 0) || (qPrev > 0 && qv <= 0))) {
-              var qt = bisect(elongM90, qPrevMs, qms, qPrev);
-              if (inYear(qt)) {
-                var east = dlam(new Date(qt)) > 0;
-                phenomena.push({ ms: qt, key: dateKey(qt), kind: '矩',
-                  label: mdLabel(qt) + ' ' + (east ? '東矩' : '西矩'), short: east ? '東矩' : '西矩',
-                  side: east ? 'set' : 'rise' });
+            var qd = new Date(qms);
+            var qvE = qEast(qd), qvW = qWest(qd);
+            if (qPrevE !== null && ((qPrevE < 0 && qvE >= 0) || (qPrevE > 0 && qvE <= 0))) {
+              var qtE = bisect(qEast, qPrevMs, qms, qPrevE);
+              if (Math.abs(wrapPi(dra(new Date(qtE)) - Math.PI / 2)) < 0.02 && inYear(qtE)) {
+                phenomena.push({ ms: qtE, key: dateKey(qtE), kind: '矩',
+                  label: mdLabel(qtE) + ' 東矩', short: '東矩', side: 'set' });
               }
             }
-            qPrev = qv; qPrevMs = qms;
+            if (qPrevW !== null && ((qPrevW < 0 && qvW >= 0) || (qPrevW > 0 && qvW <= 0))) {
+              var qtW = bisect(qWest, qPrevMs, qms, qPrevW);
+              if (Math.abs(wrapPi(dra(new Date(qtW)) + Math.PI / 2)) < 0.02 && inYear(qtW)) {
+                phenomena.push({ ms: qtW, key: dateKey(qtW), kind: '矩',
+                  label: mdLabel(qtW) + ' 西矩', short: '西矩', side: 'rise' });
+              }
+            }
+            qPrevE = qvE; qPrevW = qvW; qPrevMs = qms;
           }
         })();
         boundsAll = conjsAll.map(function (c) { return { ms: c.ms, key: c.key, type: 'conj' }; })
@@ -796,15 +813,15 @@
       // and the spans overlapping the display year start/end outside it)
       var statsAll = [];  // {ms, key} — every stationary point found
       (function () {
-        function dlamDt(date) {
+        function draDt(date) {
           var h = 0.3 * DAYMS;
-          return wrapPi(lamMerc(new Date(date.getTime() + h)) - lamMerc(new Date(date.getTime() - h)));
+          return wrapPi(raMerc(new Date(date.getTime() + h)) - raMerc(new Date(date.getTime() - h)));
         }
         var prev = null, prevMs = 0;
         for (var ms = SCAN_START; ms <= SCAN_END; ms += (IS_VENUS || IS_OUTER) ? DAYMS : DAYMS / 4) {
-          var v = dlamDt(new Date(ms));
+          var v = draDt(new Date(ms));
           if (prev !== null && ((prev < 0 && v >= 0) || (prev > 0 && v <= 0))) {
-            var ct = bisect(dlamDt, prevMs, ms, prev);
+            var ct = bisect(draDt, prevMs, ms, prev);
             statsAll.push({ ms: ct, key: dateKey(ct) });
             if (inYear(ct)) phenomena.push({ ms: ct, key: dateKey(ct), kind: '留',
               label: mdLabel(ct) + ' 留', short: '留', side: null });
@@ -912,7 +929,7 @@
           } else if (ph.kind === '最大光輝') {
             detail = time + ' ・ ' + (ph.side === 'set' ? '夕方' : '明け方') + 'の空で、等級 ' + (ph.mag != null ? ph.mag.toFixed(1) : '—') + ' 等まで最も明るく輝きます';
           } else if (ph.kind === '留') {
-            detail = time + ' ・ 黄道上の見かけの動きが止まり、向きが変わります';
+            detail = time + ' ・ 赤経の見かけの動きが止まり、向きが変わります';
           } else if (ph.kind === '最接近') {
             var distAU = geoDist(new Date(ph.ms));
             var distMkm = distAU * 149.6;
@@ -1468,9 +1485,9 @@
         (function () {
           var prev = null, prevMs = 0;
           for (var ms = SCAN_START; ms <= SCAN_END; ms += SCAN_STEP) {
-            var v = dlam(new Date(ms));
+            var v = dra(new Date(ms));
             if (prev !== null && ((prev < 0 && v >= 0) || (prev > 0 && v <= 0))) {
-              var ct = bisect(dlam, prevMs, ms, prev);
+              var ct = bisect(dra, prevMs, ms, prev);
               conjs.push({ ms: ct, key: dateKey(ct), inferior: geoDist(new Date(ct)) < 1.0 });
             }
             prev = v; prevMs = ms;
