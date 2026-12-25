@@ -59,6 +59,13 @@
   }
   .search input:focus { border-color: #9fc1ff; }
   .noresult { font-size: 13px; color: #93a5c4; padding: 14px 2px; }
+  .xpost { margin: 12px 0 2px; }
+  .xpost a {
+    display: inline-block; font-size: 13px; font-weight: 700; color: #fff;
+    background: #000; border: 1px solid rgba(147,165,196,.4);
+    padding: 8px 14px; border-radius: 8px; text-decoration: none;
+  }
+  .xpost a:active { filter: brightness(1.6); }
 </style>
 </head>
 <body>
@@ -121,6 +128,7 @@ function renderArticle(a) {
   document.title = `${a.series} ${jdate(a.date)} | StarsOnPalm`;
   let h = `<a class="back" href="#/">← 記事一覧</a>
   <h1>${esc(a.series)} ${jdate(a.date)}</h1>`;
+  if (a.xUrl) h += `<p class="xpost"><a href="${esc(a.xUrl)}" target="_blank" rel="noopener">Xで動画を見る</a></p>`;
   for (const app of a.apps) {
     const btns = app.btns.map(b => `<a class="btn${b.gp ? ' gp' : ''}" href="${b.url}">${esc(b.label)}</a>`).join('');
     h += `<div class="app">
