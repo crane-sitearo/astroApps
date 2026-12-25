@@ -50,6 +50,15 @@
   .post .pdate { font-size: 11px; font-weight: 700; color: #93a5c4; letter-spacing: .08em; }
   .post .ptitle { font-size: 16px; font-weight: 900; color: #f2f5fa; margin-top: 3px; }
   .post .pmeta { font-size: 11px; color: #7e90b3; margin-top: 3px; }
+  .search { margin: 10px 0 2px; }
+  .search input {
+    width: 100%; font: inherit; font-size: 14px; padding: 9px 12px;
+    border-radius: 10px; border: 1px solid rgba(147,165,196,.35);
+    background: rgba(255,255,255,.06); color: #f2f5fa; outline: none;
+    -webkit-appearance: none; appearance: none;
+  }
+  .search input:focus { border-color: #9fc1ff; }
+  .noresult { font-size: 13px; color: #93a5c4; padding: 14px 2px; }
 </style>
 </head>
 <body>
@@ -61,22 +70,50 @@ const esc = s => s.replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;',
 const jdate = d => { const [y,m,dd] = d.split('-'); return `${y}年${Number(m)}月${Number(dd)}日`; };
 const total = ARTICLES.reduce((n,a) => n + a.apps.length, 0);
 
-function renderIndex() {
-  document.title = '紹介アプリ リンク集 | StarsOnPalm';
-  let h = `<a class="back" href="./">← StarsOnPalm Suites</a>
-  <h1>天文アプリ紹介動画 リンク集</h1>
-  <p class="sub">紹介動画の記事一覧です（全${total}件）。記事ごとにURLがあります。</p>`;
-  for (const a of ARTICLES) {
-    h += `<a class="post" href="#/a/${a.slug}">
+let searchQuery = '';
+
+function postHTML(a, q) {
+  let meta = `${a.apps.length}件のアプリ`;
+  if (q) {
+    const hits = a.apps.filter(app => app.name.toLowerCase().includes(q)).map(app => app.name);
+    if (hits.length) meta = esc(hits.join('、'));
+  }
+  return `<a class="post" href="#/a/${a.slug}">
       <div class="icon"><img src="${a.apps[0].icon}" alt="" loading="lazy" /></div>
       <div class="pbody">
         <div class="pdate">${jdate(a.date)}</div>
         <div class="ptitle">${esc(a.series)} ${jdate(a.date)}</div>
-        <div class="pmeta">${a.apps.length}件のアプリ</div>
+        <div class="pmeta">${meta}</div>
       </div>
     </a>`;
-  }
+}
+
+function filteredArticles() {
+  const q = searchQuery.trim().toLowerCase();
+  if (!q) return ARTICLES;
+  return ARTICLES.filter(a => {
+    const title = `${a.series} ${jdate(a.date)} ${a.date}`.toLowerCase();
+    return title.includes(q) || a.apps.some(app => app.name.toLowerCase().includes(q));
+  });
+}
+
+function renderIndex() {
+  document.title = '紹介アプリ リンク集 | StarsOnPalm';
+  let h = `<a class="back" href="./">← StarsOnPalm Suites</a>
+  <h1>天文アプリ紹介動画 リンク集</h1>
+  <p class="sub">紹介動画の記事一覧です（全${total}件）。記事ごとにURLがあります。</p>
+  <div class="search"><input id="searchbox" type="search" placeholder="アプリ名で検索" value="${esc(searchQuery)}" autocomplete="off" /></div>
+  <div id="postlist"></div>`;
   root.innerHTML = h;
+  const box = document.getElementById('searchbox');
+  const list = document.getElementById('postlist');
+  const draw = () => {
+    const q = searchQuery.trim().toLowerCase();
+    const items = filteredArticles();
+    list.innerHTML = items.length ? items.map(a => postHTML(a, q)).join('') : `<p class="noresult">見つかりませんでした</p>`;
+  };
+  draw();
+  box.addEventListener('input', () => { searchQuery = box.value; draw(); });
   window.scrollTo(0, 0);
 }
 
