@@ -43,8 +43,19 @@
   .btn:active { filter: brightness(1.25); }
   .post {
     display: flex; align-items: center; gap: 12px; text-decoration: none; color: inherit;
-    padding: 12px 2px; border-bottom: 1px solid rgba(147,165,196,.12);
+    padding: 12px 2px; flex: 1; min-width: 0;
   }
+  .postrow {
+    display: flex; align-items: center;
+    border-bottom: 1px solid rgba(147,165,196,.12);
+  }
+  .playbtn {
+    flex: none; width: 46px; height: 46px; margin-left: 6px; border-radius: 50%;
+    border: 2px solid rgba(232,236,244,.8); color: #e8ecf4; text-decoration: none;
+    display: flex; align-items: center; justify-content: center;
+  }
+  .playbtn svg { display: block; margin-left: 3px; }
+  .playbtn:active { background: rgba(232,236,244,.18); }
   .post .pbody { flex: 1; min-width: 0; }
   .post:active { opacity: .65; }
   .post .pdate { font-size: 11px; font-weight: 700; color: #93a5c4; letter-spacing: .08em; }
@@ -85,14 +96,15 @@ function postHTML(a, q) {
     const hits = a.apps.filter(app => app.name.toLowerCase().includes(q)).map(app => app.name);
     if (hits.length) meta = esc(hits.join('、'));
   }
-  return `<a class="post" href="#/a/${a.slug}">
+  const play = a.xUrl ? `<a class="playbtn" href="${esc(a.xUrl)}" target="_blank" rel="noopener" aria-label="Xで動画を見る"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M8 5v14l11-7z" fill="currentColor"/></svg></a>` : '';
+  return `<div class="postrow"><a class="post" href="#/a/${a.slug}">
       <div class="icon"><img src="${a.apps[0].icon}" alt="" loading="lazy" /></div>
       <div class="pbody">
         <div class="pdate">${jdate(a.date)}</div>
         <div class="ptitle">${esc(a.series)} ${jdate(a.date)}</div>
         <div class="pmeta">${meta}</div>
       </div>
-    </a>`;
+    </a>${play}</div>`;
 }
 
 function filteredArticles() {
