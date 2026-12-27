@@ -107,6 +107,25 @@ function postHTML(a, q) {
     </a>${play}</div>`;
 }
 
+function storeURL(app) {
+  const b = (app.btns || []).find(x => !x.gp) || (app.btns || [])[0];
+  return b ? b.url : null;
+}
+
+function appHitHTML(a, app) {
+  const url = storeURL(app);
+  const href = url ? esc(url) : `#/a/${a.slug}`;
+  const ext = url ? ' target="_blank" rel="noopener"' : '';
+  return `<div class="postrow"><a class="post" href="${href}"${ext}>
+      <div class="icon"><img src="${app.icon}" alt="" loading="lazy" /></div>
+      <div class="pbody">
+        <div class="pdate">${jdate(a.date)}</div>
+        <div class="ptitle">${esc(app.name)}</div>
+        <div class="pmeta">${esc(a.series)} ${jdate(a.date)} で紹介${url ? ' ・ App Storeで開く' : ''}</div>
+      </div>
+    </a></div>`;
+}
+
 function filteredArticles() {
   const q = searchQuery.trim().toLowerCase();
   if (!q) return ARTICLES;
@@ -128,6 +147,18 @@ function renderIndex() {
   const list = document.getElementById('postlist');
   const draw = () => {
     const q = searchQuery.trim().toLowerCase();
+    if (q) {
+      const hits = [];
+      for (const a of ARTICLES) {
+        for (const app of a.apps) {
+          if (app.name.toLowerCase().includes(q)) hits.push([a, app]);
+        }
+      }
+      if (hits.length) {
+        list.innerHTML = hits.map(([a, app]) => appHitHTML(a, app)).join('');
+        return;
+      }
+    }
     const items = filteredArticles();
     list.innerHTML = items.length ? items.map(a => postHTML(a, q)).join('') : `<p class="noresult">見つかりませんでした</p>`;
   };
