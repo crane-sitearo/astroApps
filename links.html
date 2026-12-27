@@ -91,6 +91,21 @@
     border-bottom: 1px solid rgba(147,165,196,.25);
   }
   .cathead .catcount { font-size: 11px; font-weight: 700; color: #93a5c4; margin-left: 8px; }
+  .catrow {
+    display: flex; align-items: center; width: 100%; text-align: left;
+    font: inherit; background: none; border: none; cursor: pointer; color: inherit;
+    padding: 15px 2px; -webkit-appearance: none; appearance: none;
+  }
+  .catrow .cname { flex: 1; min-width: 0; font-size: 16px; font-weight: 900; color: #f2f5fa; }
+  .catrow .ccount { font-size: 12px; font-weight: 700; color: #93a5c4; margin-left: 6px; }
+  .catrow .chev { flex: none; font-size: 20px; color: #93a5c4; margin-left: 8px; }
+  .catrow:active { opacity: .65; }
+  .catback {
+    display: inline-block; font: inherit; font-size: 13px; font-weight: 700; color: #9fc1ff;
+    background: none; border: none; cursor: pointer; padding: 12px 0 0;
+    -webkit-appearance: none; appearance: none;
+  }
+  .catback:active { opacity: .65; }
 </style>
 </head>
 <body>
@@ -104,6 +119,7 @@ const total = ARTICLES.reduce((n,a) => n + a.apps.length, 0);
 
 let searchQuery = '';
 let viewMode = 'date';
+let openCat = null;
 
 function postHTML(a, q) {
   let meta = `${a.apps.length}件のアプリ`;
@@ -156,11 +172,23 @@ function catGroups() {
   return groups;
 }
 
-function catHTML() {
+function catListHTML() {
   return catGroups().map(([c, items]) =>
-    `<h2 class="cathead">${esc(c)}<span class="catcount">${items.length}件</span></h2>` +
-    items.map(([a, app]) => appHitHTML(a, app)).join('')
+    `<div class="postrow"><button type="button" class="catrow" data-cat="${esc(c)}"><span class="cname">${esc(c)}<span class="ccount">（${items.length}）</span></span><span class="chev">›</span></button></div>`
   ).join('');
+}
+
+function catAppsHTML(c) {
+  const g = catGroups().find(([name]) => name === c);
+  if (!g) return catListHTML();
+  const items = g[1];
+  return `<button type="button" class="catback" data-back="1">‹ カテゴリ一覧</button>` +
+    `<h2 class="cathead">${esc(c)}<span class="catcount">${items.length}件</span></h2>` +
+    items.map(([a, app]) => appHitHTML(a, app)).join('');
+}
+
+function catHTML() {
+  return openCat ? catAppsHTML(openCat) : catListHTML();
 }
 
 function filteredArticles() {
@@ -211,7 +239,12 @@ function renderIndex() {
   };
   draw();
   box.addEventListener('input', () => { searchQuery = box.value; draw(); });
-  tabBtns.forEach(b => b.addEventListener('click', () => { viewMode = b.dataset.mode; draw(); }));
+  tabBtns.forEach(b => b.addEventListener('click', () => { viewMode = b.dataset.mode; if (viewMode === 'cat') openCat = null; draw(); }));
+  list.addEventListener('click', e => {
+    if (e.target.closest('[data-back]')) { openCat = null; draw(); window.scrollTo(0, 0); return; }
+    const row = e.target.closest('[data-cat]');
+    if (row) { openCat = row.dataset.cat; draw(); window.scrollTo(0, 0); }
+  });
   window.scrollTo(0, 0);
 }
 
